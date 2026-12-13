@@ -17,3 +17,29 @@ npm run test     # Vitest
 npm run lint     # ESLint + Prettier check
 npm run build    # production build
 ```
+
+## Session behavior
+
+Begin, the orb and Space are explicit start actions. A built-in link such as
+`/?pattern=sigh` selects the original pattern, including its instructions and
+lead-in. Shared custom links use `?p=` and optional `n`. Opening a link never
+starts a session.
+
+The engine counts active time only. Timed sessions finish at the first exhale
+end at or after the target, or the next cycle boundary for patterns without
+an exhale. A trailing hold does not count as a completed cycle until it ends.
+The speaker controls phase tones and the completion chime. The settings test
+tone is a separate explicit action.
+
+Home composes four hooks in `src/pages`. Shared links, session lifecycle,
+visibility and HUD transitions each have their own hook. The engine owns all
+phase boundaries. Only UI timers belong in the hooks. Updates wait until the
+session, summary and drawer are closed. Settings use version 1 of the existing
+`stillpoint:settings` entry so legacy installations keep valid patterns.
+
+## Browser checks
+
+Run `npx playwright install chromium webkit` after installing dependencies.
+Then run `npm run test:e2e` to build and test the production preview on port
+4187. CI runs both projects. Browser checks use isolated profiles and a
+simulated clock for long sessions. See VERIFY.md for hardware checks.

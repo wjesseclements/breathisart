@@ -11,3 +11,6 @@ dist/
 # Enjoy desktop agent workspace
 .enjoy/
 .enjoy-logs/
+
+test-results/
+playwright-report/

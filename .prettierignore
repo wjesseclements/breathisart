@@ -4,3 +4,6 @@ package-lock.json
 *.md
 .enjoy/
 .enjoy-logs/
+
+test-results/
+playwright-report/

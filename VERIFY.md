@@ -106,7 +106,7 @@ Tap each of these on the phone and confirm it responds:
 attack and release on everything, two detuned sines through a lowpass). I
 cannot hear the result. "No click" is reasoned from the envelope, not confirmed.
 
-1. Settings → Audio → turn **Phase tones** on.
+1. Turn on **Session sounds** with the home-screen speaker.
 2. Set Volume to about 20%. Run a session through one full cycle.
 3. Repeat at ~60% and at 100%.
 4. Repeat all three on headphones.
@@ -115,7 +115,7 @@ cannot hear the result. "No click" is reasoned from the envelope, not confirmed.
   the hold tone is softer than the inhale and exhale.
 - **Fail:** any click at the start or end of a tone, especially at 100%; a tone
   that sounds abrupt or buzzy; the hold tone drawing attention.
-- Also: with Phase tones **off**, no audio should initialise at all.
+- Also: with session sounds **off**, verify silence through timed completion. The explicit test tone in settings remains available.
 
 > **Result:** no clicks heard, with the cues audible (inhale, hold and exhale
 > all confirmed in the previous pass). That closes the one risk I could not
@@ -268,17 +268,17 @@ renders at 400 there instead of 300.
 
 - **Fail:** the word looks heavy, cramped, or wraps to two lines.
 
-## 10. PWA install and offline  ✅ PASSED 2026-10-06 (by me)
+## 10. PWA install and offline — recheck on the current build
 
 1. iPhone Safari → Share → **Add to Home Screen**. Open it from the icon.
 2. Confirm it opens without Safari's chrome.
-3. Long-press the home-screen icon — a **Physiological sigh** shortcut should appear.
+3. On a launcher supporting shortcuts, open **Physiological sigh**. Verify the selected Sigh chip, no auto-start, no countdown after Begin, and “Top-off sip” after three seconds.
 4. Turn on Airplane Mode and open it again.
 
 - **Pass:** works fully offline, including the research page.
 - **Fail:** blank screen offline, or the shortcut missing.
 
-> **Result: passes.** Cut the network at the protocol level rather than by
+> **Historical result (2026-10-06, previous shortcut).** Cut the network at the protocol level rather than by
 > unplugging anything, which tests the service worker properly.
 >
 > - the worker takes control, 11 entries precached
@@ -346,3 +346,23 @@ So you know where the line is:
 - Before/after pixel diff for the token refactor
 - Both themes and both routes rendered and eyeballed
 - The deployed bundle hash matched against my local build on every deploy
+
+## Release checks for session reliability
+
+Record device, OS and browser versions, build revision, observations and any
+failure before marking a check complete. Browser automation cannot establish
+physical sound, vibration, screen wakefulness or assistive speech.
+
+- [ ] iPhone Safari and installed app. With sounds enabled, reload, start
+  once and listen for the first cue after the lead-in. Repeat with Sigh.
+  Mute mid-session and check the timed ending stays silent.
+- [ ] Android Chrome. Enable haptics, check each phase and keep the session
+  running past the normal screen timeout. Pause and resume, then switch apps.
+- [ ] VoiceOver and TalkBack. Start, pause, end, repeat, choose another
+  pattern and edit a saved pattern. Verify focus and phase announcements.
+- [ ] Installed app. Open a pattern draft during an update, then verify the
+  draft survives until the drawer closes. Repeat during a session and summary.
+  Reopen offline and check both routes and the shortcut.
+- [ ] Profile a 10-minute session on a lower-end phone. Compare frame times,
+  memory and power use at the start and end. Include screen rotation,
+  reduced motion and backgrounding. Record measurements before optimizing.

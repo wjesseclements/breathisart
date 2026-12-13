@@ -1,3 +1,5 @@
+import { ensureAudio } from '../../engine/audio';
+import { useSettings } from '../../store/useSettings';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EngineSnapshot, EngineStatus } from '../../engine/breathEngine';
 import { createBreathEngine } from '../../engine/breathEngine';
@@ -53,13 +55,17 @@ const sameDiscrete = (prev: DiscreteState, snap: EngineSnapshot): boolean =>
  * React state only changes on discrete transitions (status, phase, cycle)
  * while per-frame values flow to onFrame listeners for ref-based updates.
  */
-export function useBreathSession(pattern: BreathPattern, leadInSeconds?: number): BreathSession {
+export function useBreathSession(
+  pattern: BreathPattern,
+  leadInSeconds?: number,
+  limitSeconds?: number | null,
+): BreathSession {
   // A pattern's own `leadInSeconds` wins over the user setting: the sigh is
   // the panic-button pattern and must stay instant.
   const lead = pattern.leadInSeconds ?? leadInSeconds;
   const engine = useMemo(
-    () => createBreathEngine(pattern, { leadInSeconds: lead }),
-    [pattern, lead],
+    () => createBreathEngine(pattern, { leadInSeconds: lead, limitSeconds }),
+    [pattern, lead, limitSeconds],
   );
   const [discrete, setDiscrete] = useState<DiscreteState>(() => toDiscrete(engine.getSnapshot()));
   const [prevEngine, setPrevEngine] = useState(engine);
@@ -101,7 +107,10 @@ export function useBreathSession(pattern: BreathPattern, leadInSeconds?: number)
     return () => cancelAnimationFrame(raf);
   }, [discrete.status, engine, publish]);
 
-  const start = useCallback(() => publish(engine.start(performance.now())), [engine, publish]);
+  const start = useCallback(() => {
+    if (useSettings.getState().audioCues) ensureAudio();
+    publish(engine.start(performance.now()));
+  }, [engine, publish]);
   const pause = useCallback(() => publish(engine.pause(performance.now())), [engine, publish]);
   const resume = useCallback(() => publish(engine.resume(performance.now())), [engine, publish]);
   const stop = useCallback(() => publish(engine.stop()), [engine, publish]);

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { BreathPattern } from '../../engine/patterns';
 import { BUILT_IN_PATTERNS } from '../../engine/patterns';
 import { useSettings } from '../../store/useSettings';
@@ -34,14 +34,20 @@ const itemIdle = 'text-ink-muted hover:text-ink';
 
 interface PatternPickerProps {
   enabled?: boolean;
+  selectedId: string;
+  selectPattern: (id: string) => void;
   /** Opens the builder: with a pattern to edit, or null for a new one. */
   onOpenBuilder: (pattern: BreathPattern | null) => void;
 }
 
-export function PatternPicker({ enabled = true, onOpenBuilder }: PatternPickerProps) {
-  const selectedId = useSettings((s) => s.selectedPatternId);
-  const selectPattern = useSettings((s) => s.selectPattern);
+export function PatternPicker({
+  selectedId,
+  selectPattern,
+  enabled = true,
+  onOpenBuilder,
+}: PatternPickerProps) {
   const customPatterns = useSettings((s) => s.customPatterns);
+  const picker = useRef<HTMLDivElement>(null);
   const allPatterns = [...BUILT_IN_PATTERNS, ...customPatterns];
 
   // Left/right arrows cycle patterns from anywhere on the page —
@@ -62,10 +68,23 @@ export function PatternPicker({ enabled = true, onOpenBuilder }: PatternPickerPr
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [enabled, selectedId, selectPattern, customPatterns]);
 
-  // Keep the selection in view when the arrows move it past the fold.
-
+  useEffect(() => {
+    const selected = picker.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!enabled || !selected) return;
+    if (document.activeElement?.matches('[role="radio"]')) selected.focus({ preventScroll: true });
+    const box = picker.current;
+    if (box && box.scrollHeight > box.clientHeight) {
+      const bounds = box.getBoundingClientRect(),
+        item = selected.getBoundingClientRect();
+      if (item.top < bounds.top) box.scrollTop += item.top - bounds.top;
+      if (item.bottom > bounds.bottom) box.scrollTop += item.bottom - bounds.bottom;
+    }
+  }, [selectedId, enabled]);
   return (
-    <div className="flex w-full min-w-0 flex-wrap items-center justify-center gap-1 px-6 land:px-0">
+    <div
+      ref={picker}
+      className="flex max-h-48 shrink-0 overflow-y-auto w-full min-w-0 flex-wrap items-center justify-center gap-1 px-6 land:px-0"
+    >
       {/* `display: contents` so the group's children wrap in the parent's flex
           flow alongside Custom, while the group itself keeps its role. Custom
           has to stay OUTSIDE it: it opens the builder rather than selecting a
@@ -90,7 +109,9 @@ export function PatternPicker({ enabled = true, onOpenBuilder }: PatternPickerPr
                 aria-checked={selected}
                 aria-describedby={`tagline-${pattern.id}`}
                 data-selected={selected}
-                tabIndex={selected ? 0 : -1}
+                tabIndex={
+                  selected || (selectedId === '__shared__' && pattern === allPatterns[0]) ? 0 : -1
+                }
                 onClick={() => selectPattern(pattern.id)}
                 className={`${itemBase} ${pattern.builtIn ? 'shrink-0' : 'min-w-0'} ${
                   selected ? itemSelected : itemIdle

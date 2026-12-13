@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { BreathPattern } from '../engine/patterns';
+import {
+  type BreathPattern,
+  clampPatternName,
+  describePhases,
+  findPatternById,
+  validatePhases,
+} from '../engine/patterns';
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 export type MotionPreference = 'system' | 'reduced';
@@ -47,6 +53,73 @@ interface SettingsState {
   setSpokenCues: (on: boolean) => void;
 }
 
+function validPattern(value: unknown): value is BreathPattern {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Partial<BreathPattern>;
+  return (
+    typeof p.id === 'string' &&
+    !!p.id &&
+    !findPatternById(p.id) &&
+    p.id !== '__shared__' &&
+    typeof p.name === 'string' &&
+    !!p.name.trim() &&
+    Array.isArray(p.phases) &&
+    p.phases.every(
+      (phase) =>
+        phase &&
+        ['inhale', 'hold', 'exhale'].includes(phase.kind) &&
+        (phase.label === undefined || typeof phase.label === 'string'),
+    ) &&
+    validatePhases(p.phases).length === 0
+  );
+}
+function restore(raw: unknown, defaults: SettingsState): SettingsState {
+  if (!raw || typeof raw !== 'object') return defaults;
+  const data = raw as Partial<SettingsState>;
+  const result = { ...defaults };
+  for (const key of [
+    'showCountdown',
+    'audioCues',
+    'haptics',
+    'onboardingDismissed',
+    'spokenCues',
+  ] as const) {
+    const value = data[key];
+    if (typeof value === 'boolean') result[key] = value;
+  }
+  const { volume, leadInSeconds, sessionLengthMin, theme, motionPreference } = data;
+  if (typeof volume === 'number' && volume >= 0 && volume <= 1) result.volume = volume;
+  if (typeof leadInSeconds === 'number' && leadInSeconds >= 0 && leadInSeconds <= 10)
+    result.leadInSeconds = leadInSeconds;
+  if (
+    typeof sessionLengthMin === 'number' &&
+    Number.isInteger(sessionLengthMin) &&
+    sessionLengthMin >= 1 &&
+    sessionLengthMin <= 180
+  )
+    result.sessionLengthMin = sessionLengthMin;
+  if (theme === 'dark' || theme === 'light' || theme === 'system') result.theme = theme;
+  if (motionPreference === 'system' || motionPreference === 'reduced')
+    result.motionPreference = motionPreference;
+  const seen = new Set<string>();
+  result.customPatterns = [];
+  if (Array.isArray(data.customPatterns))
+    for (const p of data.customPatterns) {
+      if (!validPattern(p) || seen.has(p.id)) continue;
+      seen.add(p.id);
+      result.customPatterns.push({
+        id: p.id,
+        name: clampPatternName(p.name),
+        phases: p.phases,
+        builtIn: false,
+        tagline: describePhases(p.phases),
+      });
+    }
+  const id = data.selectedPatternId;
+  if (typeof id === 'string' && (findPatternById(id) || seen.has(id)))
+    result.selectedPatternId = id;
+  return result;
+}
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
@@ -89,6 +162,15 @@ export const useSettings = create<SettingsState>()(
     // Still the old name, on purpose. The app was Stillpoint until October 2026,
     // and this key is where every visitor's settings and custom patterns live:
     // renaming it would quietly erase them all. It is never shown to anyone.
-    { name: 'stillpoint:settings' },
+    {
+      name: 'stillpoint:settings',
+      version: 1,
+      // Version zero used the same fields without validation.
+      migrate: (raw, version) => {
+        if (version !== 0) throw Error('Unknown settings version');
+        return raw as SettingsState;
+      },
+      merge: restore,
+    },
   ),
 );

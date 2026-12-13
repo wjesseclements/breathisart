@@ -59,7 +59,7 @@ export function SessionHUD({
   const showControls = visible && !closing;
 
   return (
-    <div className="grid grid-cols-1 grid-rows-1 place-items-center">
+    <div className="grid grid-cols-1 grid-rows-1 place-items-center focus-within:[&>div]:opacity-100 focus-within:[&>p]:opacity-0">
       {/* The note takes a line of its own and the controls drop beneath it,
           all inside the slot's existing 3.625rem: 13px note + 4px + 37px
           buttons = 54px. So nothing on the screen moves -- the row simply
@@ -67,6 +67,7 @@ export function SessionHUD({
           *beside* the buttons was the first attempt and does not survive a
           narrow phone. */}
       <div
+        {...(closing ? { inert: '' } : {})}
         className={`[grid-area:1/1] flex transition-opacity duration-300 ${
           resumedFromAway ? 'flex-col items-center gap-1' : 'items-center gap-5'
         } ${showControls ? 'opacity-100 delay-300' : 'pointer-events-none opacity-0 delay-0'}`}
@@ -94,7 +95,9 @@ export function SessionHUD({
             </span>
             {limitSeconds === null
               ? formatClock(session.elapsedSeconds)
-              : formatRemaining(limitSeconds - session.elapsedSeconds)}
+              : session.elapsedSeconds >= limitSeconds
+                ? 'Finish this breath'
+                : formatRemaining(limitSeconds - session.elapsedSeconds)}
           </span>
         )}
         {/* Grouped so the column keeps them side by side. In the normal row
@@ -103,14 +106,26 @@ export function SessionHUD({
         <div className="flex items-center gap-5">
           {/* During the settling beat the toggle SKIPS it, so say so. It used to
               fall through to "Resume", which described nothing that was happening. */}
-          <button type="button" onClick={session.toggle} className={pillButton}>
+          <button
+            type="button"
+            disabled={closing}
+            tabIndex={showControls ? 0 : -1}
+            onClick={session.toggle}
+            className={pillButton}
+          >
             {session.status === 'leading'
               ? 'Skip'
               : session.status === 'running'
                 ? 'Pause'
                 : 'Resume'}
           </button>
-          <button type="button" onClick={onEnd} className={pillButton}>
+          <button
+            type="button"
+            disabled={closing}
+            tabIndex={showControls ? 0 : -1}
+            onClick={onEnd}
+            className={pillButton}
+          >
             End
           </button>
         </div>
@@ -130,7 +145,9 @@ export function SessionHUD({
           ? ''
           : session.status === 'leading'
             ? 'Settling'
-            : `${pattern.name} · cycle ${session.cycles + 1}`}
+            : limitSeconds !== null && session.elapsedSeconds >= limitSeconds
+              ? 'Finish this breath'
+              : `${pattern.name} · cycle ${session.cycles + 1}`}
       </p>
     </div>
   );

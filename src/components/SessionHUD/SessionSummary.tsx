@@ -35,7 +35,7 @@ export function SessionSummary({
         </p>
       </div>
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onAgain} className={primaryButton}>
+        <button type="button" autoFocus onClick={onAgain} className={primaryButton}>
           Again
         </button>
         <button type="button" onClick={onDone} className={pillButton}>

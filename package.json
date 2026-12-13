@@ -9,7 +9,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "framer-motion": "^12.40.0",
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^24.12.3",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",

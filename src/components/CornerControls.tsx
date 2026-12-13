@@ -129,7 +129,7 @@ export function CornerControls({
         <button
           type="button"
           onClick={toggleTones}
-          aria-label="Phase tones"
+          aria-label="Session sounds"
           aria-pressed={audioCues}
           className={`${cornerButton} ${cornerHover} w-11`}
         >

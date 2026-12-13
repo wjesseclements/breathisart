@@ -59,6 +59,15 @@ function OptionChips<T extends string | number | null>({
 export function PreferencesSection() {
   const s = useSettings();
   const lengthIsPreset = s.sessionLengthMin === null || [3, 5, 10].includes(s.sessionLengthMin);
+  const [custom, setCustom] = useState(!lengthIsPreset);
+  const [minutes, setMinutes] = useState(String(lengthIsPreset ? 15 : s.sessionLengthMin));
+  function commit() {
+    const value = Number(minutes);
+    const valid =
+      Number.isInteger(value) && value >= 1 && value <= 180 ? value : (s.sessionLengthMin ?? 15);
+    setMinutes(String(valid));
+    s.setSessionLength(valid);
+  }
   const hapticsSupported = 'vibrate' in navigator;
 
   // Diagnostic test tone: unlock + play inside this click's gesture, then
@@ -83,7 +92,7 @@ export function PreferencesSection() {
         <h3 className={heading}>Session length</h3>
         <OptionChips
           label="Session length"
-          value={lengthIsPreset ? s.sessionLengthMin : 15}
+          value={custom ? 15 : s.sessionLengthMin}
           options={[
             { label: 'Open-ended', value: null },
             { label: '3 min', value: 3 },
@@ -91,19 +100,24 @@ export function PreferencesSection() {
             { label: '10 min', value: 10 },
             { label: 'Custom', value: 15 },
           ]}
-          onChange={s.setSessionLength}
+          onChange={(v) => {
+            setCustom(v === 15);
+            s.setSessionLength(v === 15 ? Number(minutes) : v);
+          }}
         />
-        {!lengthIsPreset && (
+        {custom && (
           <label className={toggleLabel}>
             Minutes
             <input
               type="number"
               min={1}
               max={180}
-              value={s.sessionLengthMin ?? 15}
-              onChange={(e) =>
-                s.setSessionLength(Math.min(180, Math.max(1, Number(e.target.value) || 1)))
-              }
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
               // TODO(slice 20): light/dark pair has no exact token — slate-400 / night-mist
               className={`min-h-11 w-20 rounded-md border border-slate-400 dark:border-night-mist bg-surface-sunken px-2 text-center text-sm tabular-nums text-ink-strong ${focusRing}`}
             />
@@ -117,8 +131,8 @@ export function PreferencesSection() {
             two levels deep in here, nobody found it. Say where it went rather
             than leaving this section looking like a dead end. */}
         <p className="text-meta text-ink-faint">
-          Phase tones are switched on and off from the speaker icon on the home screen. Volume and
-          the test tone stay here.
+          The speaker on the home screen controls phase tones and the finishing chime. You can play
+          a test tone here even when session sounds are off.
         </p>
         <label className={toggleLabel}>
           Volume

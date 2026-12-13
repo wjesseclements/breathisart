@@ -1,0 +1,183 @@
+import { test, expect, type Page } from '@playwright/test';
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const begin = (p: Page) => button(p, 'Begin');
+async function seed(page: Page, state: object) {
+  await page.addInitScript(
+    (value) =>
+      localStorage.setItem('stillpoint:settings', JSON.stringify({ state: value, version: 0 })),
+    state,
+  );
+}
+test('idle, skip, pause, resume, finish and repeat', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.clock.fastForward(5000);
+  await expect(begin(page)).toBeVisible();
+  await begin(page).click();
+  await button(page, 'Skip').click();
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  for (let i = 0; i < 7; i++) {
+    await page.keyboard.press('Tab');
+    expect(
+      await page.evaluate(() => !!document.activeElement?.closest('[inert],[aria-hidden=true]')),
+    ).toBe(false);
+  }
+  await button(page, 'Pause breathing session').click();
+  await page.clock.fastForward(30000);
+  await button(page, 'Resume breathing session').click();
+  await page.keyboard.press('Escape');
+  await page.clock.fastForward(3000);
+  await expect(button(page, 'Again')).toBeVisible();
+  await button(page, 'Again').click();
+  await expect(button(page, 'Skip')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.clock.fastForward(3000);
+  await page.keyboard.press('ArrowRight');
+  await expect(begin(page)).toBeVisible();
+});
+test('sigh shortcut preserves instant start and second cue', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/?pattern=sigh');
+  await expect(page.getByRole('radio', { name: 'Sigh' })).toBeChecked();
+  await begin(page).click();
+  await expect(button(page, 'Pause breathing session')).toBeVisible();
+  await page.clock.fastForward(3200);
+  await expect(page.getByText(/Top-off sip/i).first()).toBeAttached();
+});
+test('custom minutes, drawer focus and restoration', async ({ page }) => {
+  await page.goto('/');
+  const opener = button(page, 'Open settings');
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  await dialog.getByRole('button', { name: 'Custom', exact: true }).click();
+  const minutes = page.getByRole('spinbutton', { name: 'Minutes' });
+  await minutes.fill('');
+  await minutes.pressSequentially('30');
+  await minutes.press('Enter');
+  await button(page, 'Close settings').click();
+  await expect(opener).toBeFocused();
+  await page.reload();
+  await opener.click();
+  await expect(minutes).toHaveValue('30');
+});
+test('legacy storage keeps valid patterns and recovers selection', async ({ page }) => {
+  await seed(page, {
+    selectedPatternId: 'bad',
+    customPatterns: [
+      null,
+      { id: 'bad', name: 'X', phases: [] },
+      { id: 'ok', name: 'Good', phases: [{ kind: 'inhale', seconds: 2 }] },
+    ],
+  });
+  await page.goto('/');
+  await expect(page.getByRole('radio', { name: 'Box' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Good' })).toBeVisible();
+});
+test('shared pattern saved, edited, reloaded and deleted', async ({ page }) => {
+  await page.goto('/?p=in4-out4&n=Ocean');
+  await button(page, 'Save this pattern').click();
+  await button(page, 'Edit Ocean').click();
+  await page.getByPlaceholder('e.g. Evening wind-down').fill('Lake');
+  await button(page, 'Save').click();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Lake' })).toBeChecked();
+  await button(page, 'Edit Lake').click();
+  await button(page, 'Delete').click();
+  await expect(page.getByRole('radio', { name: 'Lake' })).toHaveCount(0);
+});
+test('timer crosses multiple phases and closes once while muted', async ({ page }) => {
+  await page.clock.install();
+  await seed(page, { sessionLengthMin: 3, leadInSeconds: 0 });
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super();
+        document.title = 'Unexpected audio';
+      }
+    };
+  });
+  await page.goto('/?p=in0.5-out0.5&n=Quick');
+  await begin(page).click();
+  await page.clock.fastForward(181005);
+  await expect(button(page, 'Session ending')).toBeVisible();
+  await page.clock.fastForward(3000);
+  await expect(page.getByText('180 cycles', { exact: true })).toBeVisible();
+  await expect(page.getByText('Quick · 3 min')).toBeVisible();
+  await expect(page).not.toHaveTitle('Unexpected audio');
+});
+test('visibility pause and return', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/?pattern=sigh');
+  await begin(page).click();
+  const visibility = (state: string) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await visibility('hidden');
+  await page.clock.fastForward(3000);
+  await visibility('visible');
+  await expect(page.getByText('Paused while you were away')).toBeVisible();
+  await button(page, 'Resume').click();
+  await visibility('hidden');
+  await page.clock.fastForward(121000);
+  await visibility('visible');
+  await expect(button(page, 'Again')).toBeVisible();
+});
+test('reduced motion disables idle animation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(begin(page)).toBeVisible();
+  await expect(page.locator('.animate-ambient')).toHaveCount(0);
+});
+test('production worker serves offline reload', async ({ page, context }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect(begin(page)).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(begin(page)).toBeVisible();
+});
+test('new pattern can be created and reached by keyboard among many saved patterns', async ({
+  page,
+}) => {
+  await seed(page, {
+    customPatterns: Array.from({ length: 24 }, (_, i) => ({
+      id: 'p' + i,
+      name: 'Evening practice ' + i,
+      phases: [
+        { kind: 'inhale', seconds: 4 },
+        { kind: 'exhale', seconds: 6 },
+      ],
+    })),
+  });
+  await page.goto('/');
+  await button(page, 'Custom').click();
+  await page.getByPlaceholder('e.g. Evening wind-down').fill('Quiet');
+  await button(page, 'Save').click();
+  const selected = page.getByRole('radio', { name: 'Quiet' });
+  await expect(selected).toBeChecked();
+  await expect(selected).toBeInViewport();
+  await selected.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Box' })).toBeFocused();
+});
+test('Box crosses the target during an inhale and ends after exhaling', async ({ page }) => {
+  await page.clock.install();
+  await seed(page, { sessionLengthMin: 3, leadInSeconds: 0 });
+  await page.goto('/');
+  await begin(page).click();
+  await page.clock.fastForward(181000);
+  await expect(page.getByText('Finish this breath', { exact: true }).last()).toBeVisible();
+  await page.clock.fastForward(7500);
+  await page.clock.fastForward(3000);
+  await expect(page.getByText('Box Breathing · 3 min 8')).toBeVisible();
+  await expect(page.getByText('11 cycles', { exact: true })).toBeVisible();
+});

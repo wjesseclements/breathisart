@@ -27,8 +27,8 @@ export default defineConfig({
           {
             name: 'Physiological sigh',
             short_name: 'Sigh',
-            description: 'Start the physiological sigh immediately',
-            url: '/?p=in3-in1.5-out6&n=Physiological%20Sigh',
+            description: 'Open the physiological sigh with no countdown',
+            url: '/?pattern=sigh',
           },
         ],
         icons: [

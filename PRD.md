@@ -146,7 +146,7 @@ A centered orb/ring that **expands on inhale, holds steady (with a subtle shimme
 
 ### Settings drawer (hamburger or "···" icon, top corner, low-contrast)
 - **Custom patterns**: builder UI — add/remove/reorder phases, set kind + seconds (steppers + direct input), live mini-preview of the orb running the pattern, name it (up to 24 characters), save. Saved patterns appear in the picker with an edit/delete affordance. The cap exists because the name becomes a picker chip and the title above Begin: a realistic 24-character name fits both on a 360px phone without wrapping.
-- **Session length**: open-ended (default), or timed (3/5/10 min or custom) with a soft chime at completion.
+- **Session length**: open-ended (default), or timed (3/5/10 min or custom) ending on the first exhale boundary at or after the target, or the cycle boundary when there are no exhales. Show “Finish this breath” during the overrun. Play a completion chime only when session sounds are enabled.
 - **Audio cues**: off (default) / soft tones. Synthesize with WebAudio (rising tone on inhale start, falling on exhale start, soft tick on hold) — no audio files needed. Volume slider.
 - **Haptics** (mobile, where supported): gentle vibration pulse at phase changes via `navigator.vibrate`.
 - **Visual options**: show/hide countdown numbers, theme (dark/light/system), reduced-motion override.
@@ -215,7 +215,7 @@ a reader to credit Lamptide with an effect size it has not earned.
 - Open Graph/meta tags + favicon set so shared links look polished.
 
 **v1.5 / backlog (document in repo, don't build yet):**
-- Streak/history (localStorage only), ambient soundscapes, Apple Watch-style haptic patterns, multi-language, a "panic button" preset that launches physiological sigh instantly from the home screen icon (PWA shortcut).
+- Streak/history (localStorage only), ambient soundscapes, Apple Watch-style haptic patterns, multi-language, additional home-screen shortcuts. The existing physiological sigh shortcut opens the built-in pattern and waits for Begin, then skips the countdown.
 
 ---
 

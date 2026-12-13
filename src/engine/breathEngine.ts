@@ -26,12 +26,14 @@ export interface EngineSnapshot {
   leadRemaining: number;
   /** 0..1 through the closing sequence; 0 unless `status === 'closing'`. */
   closeProgress: number;
+  timedOut?: boolean;
 }
 
 export interface EngineOptions {
+  limitSeconds?: number | null;
   /**
    * Settling beat before the first inhale. 0 skips the state entirely rather
-   * than running a zero-length one. Resolution order is caller > pattern > 3s,
+   * than running a zero-length one. Resolution order is caller > pattern > 0s,
    * and the physiological sigh sets 0 because it is the panic-button pattern.
    */
   leadInSeconds?: number;
@@ -73,6 +75,32 @@ export function createBreathEngine(
   const phases = pattern.phases;
   const leadInSeconds = Math.max(0, options.leadInSeconds ?? pattern.leadInSeconds ?? 0);
 
+  // Choose the first exhale end at or after the target. A frame may cross
+  // several phases, so compute the boundary independently of frame cadence.
+  const limit = options.limitSeconds;
+  const cycle = phases.reduce((sum, p) => sum + p.seconds, 0);
+  const hasExhale = phases.some((p) => p.kind === 'exhale');
+  const epsilon = 1e-9;
+  function completionTime() {
+    if (limit == null || !Number.isFinite(limit) || limit <= 0)
+      return { time: Infinity, cycles: 0, next: 0 };
+    const completed = Math.max(0, Math.floor((limit - epsilon) / cycle));
+    let end = completed * cycle;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const [i, p] of phases.entries()) {
+        end += p.seconds;
+        if (end + epsilon >= limit && (hasExhale ? p.kind === 'exhale' : i === phases.length - 1))
+          return {
+            time: Math.round(end * 1e9) / 1e9,
+            cycles: completed + pass + (i === phases.length - 1 ? 1 : 0),
+            next: (i + 1) % phases.length,
+          };
+      }
+    }
+    return { time: Infinity, cycles: 0, next: 0 };
+  }
+  const boundary = completionTime();
+  const deadline = boundary.time;
   let status: EngineStatus = 'idle';
   let leadElapsed = 0;
   let closeElapsed = 0;
@@ -93,6 +121,7 @@ export function createBreathEngine(
       elapsed,
       cycles,
       leadRemaining: status === 'leading' ? Math.max(0, leadInSeconds - leadElapsed) : 0,
+      timedOut: elapsed >= deadline,
       closeProgress: status === 'closing' ? Math.min(1, closeElapsed / CLOSE_SECONDS) : 0,
     };
   }
@@ -120,11 +149,21 @@ export function createBreathEngine(
       if (overflow <= 0) return;
       deltaSeconds = overflow;
     }
+    const finished = elapsed + deltaSeconds + epsilon >= deadline;
+    if (finished) {
+      // Use the computed boundary even after a long frame gap or accumulated rounding.
+      elapsed = deadline;
+      cycles = boundary.cycles;
+      phaseIndex = boundary.next;
+      phaseElapsed = 0;
+      status = 'closing';
+      return;
+    }
     elapsed += deltaSeconds;
     phaseElapsed += deltaSeconds;
     // Carry the remainder across each boundary so long sessions never drift.
-    while (phaseElapsed >= phases[phaseIndex].seconds) {
-      phaseElapsed -= phases[phaseIndex].seconds;
+    while (phaseElapsed + epsilon >= phases[phaseIndex].seconds) {
+      phaseElapsed = Math.max(0, phaseElapsed - phases[phaseIndex].seconds);
       phaseIndex += 1;
       if (phaseIndex === phases.length) {
         phaseIndex = 0;
@@ -173,6 +212,7 @@ export function createBreathEngine(
       if (status === 'running' || status === 'leading') {
         advance(Math.max(0, nowMs - lastNowMs) / 1000);
         // `advance` may have completed the lead-in on this very tick.
+        if (snapshot().status === 'closing') return snapshot();
         pausedFrom = status === 'leading' ? 'leading' : 'running';
         status = 'paused';
       }

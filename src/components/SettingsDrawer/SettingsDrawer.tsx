@@ -29,7 +29,10 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
     if (focusable.length === 0) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
+    if (
+      e.shiftKey &&
+      (document.activeElement === first || document.activeElement === asideRef.current)
+    ) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -38,20 +41,12 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
     }
   };
 
-  // Return focus to whatever opened the drawer when it closes.
-  useEffect(() => {
-    if (!open) return;
-    const opener = document.activeElement;
-    return () => {
-      if (opener instanceof HTMLElement) opener.focus();
-    };
-  }, [open]);
-
   // Lock the page behind the drawer. Without this the background scrolls under
   // it on touch, and `aria-modal` hides the background from screen readers but
   // not from the keyboard.
   useEffect(() => {
     if (!open) return;
+    const opener = document.activeElement;
     const { body } = document;
     const prev = body.style.overflow;
     body.style.overflow = 'hidden';
@@ -61,6 +56,7 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
     return () => {
       body.style.overflow = prev;
       main?.removeAttribute('inert');
+      if (opener instanceof HTMLElement) opener.focus();
     };
   }, [open]);
 
