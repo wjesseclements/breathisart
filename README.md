@@ -28,7 +28,7 @@ starts a session.
 The engine counts active time only. Timed sessions finish at the first exhale
 end at or after the target, or the next cycle boundary for patterns without
 an exhale. A trailing hold does not count as a completed cycle until it ends.
-The speaker controls phase tones and the completion chime. The settings test
+The speaker controls the continuous soundscape and breath tone. The settings test
 tone is a separate explicit action.
 
 Home composes four hooks in `src/pages`. Shared links, session lifecycle,
@@ -43,3 +43,14 @@ Run `npx playwright install chromium webkit` after installing dependencies.
 Then run `npm run test:e2e` to build and test the production preview on port
 4187. CI runs both projects. Browser checks use isolated profiles and a
 simulated clock for long sessions. See VERIFY.md for hardware checks.
+
+## Tidal Opal and Undertow
+
+The canvas samples the engine's active time. The water has a one-second
+history and fixed limits on slosh relative to the tide (15% of diameter,
+22% of diameter per second). Reduced motion keeps the surface and scale
+still. The progress ring and text remain available.
+
+Sound is opt-in. Shore, Air and Grove are synthesized locally. The breath tone
+tracks the same phase ranges as the orb, including consecutive inhales.
+Timed completion fades the mix. Pause and mute stop its sources.

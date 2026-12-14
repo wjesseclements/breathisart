@@ -66,7 +66,7 @@ export default function Home() {
     lastStatus.current = status;
   }, [idle, status]);
   useWakeLock(status === 'running');
-  usePhaseCues(session);
+  usePhaseCues(session, pattern.phases);
   usePageTitle('Lamptide — a quiet light to breathe by', '/');
 
   // Starting the first session is the onboarding's natural end.

@@ -11,13 +11,20 @@ import {
 export type ThemePreference = 'dark' | 'light' | 'system';
 export type MotionPreference = 'system' | 'reduced';
 
+export type Texture = 'Shore' | 'Air' | 'Grove';
 interface SettingsState {
+  texture: Texture;
+  breathTone: number;
+  holdResonance: boolean;
+  setTexture: (value: Texture) => void;
+  setBreathTone: (value: number) => void;
+  setHoldResonance: (value: boolean) => void;
   selectedPatternId: string;
   showCountdown: boolean;
   customPatterns: BreathPattern[];
   /** Phase tones, off by default (PRD §5). */
   audioCues: boolean;
-  /** Shared by phase tones and the timed-session chime. 0 = silent. */
+  /** Shared by soundscape and breath tone. 0 = silent. */
   volume: number;
   haptics: boolean;
   /** Timed session length in minutes; null = open-ended (default). */
@@ -79,6 +86,7 @@ function restore(raw: unknown, defaults: SettingsState): SettingsState {
   const result = { ...defaults };
   for (const key of [
     'showCountdown',
+    'holdResonance',
     'audioCues',
     'haptics',
     'onboardingDismissed',
@@ -87,6 +95,10 @@ function restore(raw: unknown, defaults: SettingsState): SettingsState {
     const value = data[key];
     if (typeof value === 'boolean') result[key] = value;
   }
+  if (data.texture === 'Shore' || data.texture === 'Air' || data.texture === 'Grove')
+    result.texture = data.texture;
+  if (typeof data.breathTone === 'number' && data.breathTone >= 0 && data.breathTone <= 1)
+    result.breathTone = data.breathTone;
   const { volume, leadInSeconds, sessionLengthMin, theme, motionPreference } = data;
   if (typeof volume === 'number' && volume >= 0 && volume <= 1) result.volume = volume;
   if (typeof leadInSeconds === 'number' && leadInSeconds >= 0 && leadInSeconds <= 10)
@@ -128,6 +140,12 @@ export const useSettings = create<SettingsState>()(
       customPatterns: [],
       audioCues: false,
       volume: 0.6,
+      texture: 'Shore',
+      breathTone: 0.45,
+      holdResonance: true,
+      setTexture: (texture) => set({ texture }),
+      setBreathTone: (breathTone) => set({ breathTone }),
+      setHoldResonance: (holdResonance) => set({ holdResonance }),
       haptics: false,
       sessionLengthMin: null,
       leadInSeconds: 3,

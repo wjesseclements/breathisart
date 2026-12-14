@@ -1,4 +1,4 @@
-import { ensureAudio, playCue } from '../engine/audio';
+import { ensureAudio, playCue, stopAudio } from '../engine/audio';
 import { useSettings } from '../store/useSettings';
 import { focusRing } from './ui';
 
@@ -102,7 +102,10 @@ export function CornerControls({
   const toggleTones = () => {
     const next = !audioCues;
     setAudioCues(next);
-    if (!next) return;
+    if (!next) {
+      stopAudio();
+      return;
+    }
     ensureAudio();
     if (!inSession) playCue('inhale', volume);
   };

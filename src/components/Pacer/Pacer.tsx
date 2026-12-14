@@ -4,13 +4,13 @@ import type { RefObject } from 'react';
 import type { BreathPattern } from '../../engine/patterns';
 import { focusRingOffset8 } from '../ui';
 import { phaseWord } from './pacerMath';
-import { OrbLayers } from './OrbLayers';
+
 import { applyAccent } from './pacerTheme';
 import { useIsDarkTheme } from './useIsDarkTheme';
 import { PatternTitle } from './PatternTitle';
 import { PhaseWord } from './PhaseWord';
 import { ProgressRing } from './ProgressRing';
-import { useOrbPainter } from './useOrbPainter';
+import { createOrbPainter } from './createOrbPainter';
 import type { BreathSession } from './useBreathSession';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 
@@ -34,8 +34,8 @@ interface PacerProps {
  *
  * This component owns lifecycle only — subscribing to the engine's frames,
  * keeping the phase word slightly ahead of the boundary, and the space-bar
- * shortcut. All per-frame painting lives in `useOrbPainter`, and the layer
- * stack lives in `OrbLayers`.
+ * shortcut. All per-frame painting lives in `createOrbPainter`, and the layer
+ * stack lives in `paintOpal`.
  */
 export function Pacer({ pattern, session, roomLightRef, showTitle = true }: PacerProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -45,17 +45,7 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
     applyAccent(pattern.id, isDark);
   }, [pattern.id, isDark]);
 
-  const orb = useRef<HTMLDivElement>(null);
-  const innerLight = useRef<HTMLDivElement>(null);
-  const bounce = useRef<HTMLDivElement>(null);
-  const depth = useRef<HTMLDivElement>(null);
-  const causticA = useRef<HTMLDivElement>(null);
-  const causticB = useRef<HTMLDivElement>(null);
-  const waterline = useRef<HTMLDivElement>(null);
-  const rim = useRef<HTMLDivElement>(null);
-  const fieldNear = useRef<HTMLDivElement>(null);
-  const fieldFar = useRef<HTMLDivElement>(null);
-  const ground = useRef<HTMLDivElement>(null);
+  const orb = useRef<HTMLCanvasElement>(null);
   const ring = useRef<SVGCircleElement>(null);
 
   const { phases } = pattern;
@@ -78,26 +68,6 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
     return 'text-display';
   }, [phases]);
   const closing = session.status === 'closing';
-  const { drawFrame, lastFrameRef, resetClock } = useOrbPainter(
-    phases,
-    reducedMotion,
-    {
-      orb,
-      innerLight,
-      bounce,
-      depth,
-      causticA,
-      causticB,
-      waterline,
-      rim,
-      fieldNear,
-      fieldFar,
-      ground,
-      ring,
-      roomLight: roomLightRef,
-    },
-    closing,
-  );
 
   // The displayed word runs slightly ahead of the engine: its crossfade starts
   // WORD_LEAD_S before each boundary so the incoming word lands with the new
@@ -114,22 +84,17 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
   }
 
   useEffect(() => {
-    if (status === 'idle') drawFrame(0, 0, 0, 0);
-    else drawFrame(lastFrameRef.current.phaseIndex, lastFrameRef.current.t, 0, 0);
+    const drawFrame = createOrbPainter(phases, reducedMotion, orb, ring, roomLightRef);
+    drawFrame(null);
     return onFrame((snap) => {
-      drawFrame(snap.phaseIndex, snap.t, snap.elapsed, snap.cycles);
+      drawFrame(snap);
       const left = phases[snap.phaseIndex].seconds * (1 - snap.t);
       setWordIndex(left <= WORD_LEAD_S ? (snap.phaseIndex + 1) % phases.length : snap.phaseIndex);
       // Whole seconds only, so this is a handful of renders per phase rather
       // than one per frame.
       setSecondsLeft(Math.max(1, Math.ceil(left)));
     });
-  }, [onFrame, status, drawFrame, phases, lastFrameRef]);
-
-  // Resuming should glide from where the scene actually is, not snap to it.
-  useEffect(() => {
-    if (status !== 'running') resetClock();
-  }, [status, resetClock]);
+  }, [onFrame, reducedMotion, roomLightRef, phases]);
 
   // Space = start/pause. Skip when an interactive element has focus —
   // a focused button already handles space natively.
@@ -193,19 +158,12 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
         <div
           className={`absolute inset-0 ${idle && !reducedMotion ? 'animate-ambient motion-reduce:animate-none' : ''}`}
         >
-          <OrbLayers
-            reducedMotion={reducedMotion}
-            orb={orb}
-            innerLight={innerLight}
-            bounce={bounce}
-            depth={depth}
-            causticA={causticA}
-            causticB={causticB}
-            waterline={waterline}
-            rim={rim}
-            fieldNear={fieldNear}
-            fieldFar={fieldFar}
-            ground={ground}
+          <canvas
+            aria-hidden="true"
+            ref={orb}
+            width={768}
+            height={768}
+            className="pointer-events-none absolute -left-1/2 -top-1/2 h-[200%] w-[200%] max-w-none"
           />
         </div>
         <ProgressRing circleRef={ring} visible={!idle && !leading && !closing} />

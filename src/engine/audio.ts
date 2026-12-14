@@ -1,6 +1,7 @@
+import { useSettings } from '../store/useSettings';
+import { turbulence, envelope, pitchAt } from './undertow';
+import type { LevelRange } from '../components/Pacer/pacerMath';
 import type { PhaseKind } from './patterns';
-
-export type CueKind = PhaseKind | 'chime';
 
 // Lazily created on first cue; by then a user gesture (Begin) has occurred,
 // which keeps autoplay policies happy.
@@ -9,57 +10,12 @@ let ctx: AudioContext | null = null;
 function getContext(): AudioContext | null {
   if (ctx) return ctx;
   if (typeof window === 'undefined' || !('AudioContext' in window)) return null;
-  ctx = new AudioContext();
-  return ctx;
-}
-
-interface ToneOpts {
-  from: number;
-  to: number;
-  start: number;
-  duration: number;
-  peak: number;
-}
-
-/**
- * Minimum attack and release, in seconds.
- *
- * The old cues used a 40ms attack, which is a click — and a click in an app
- * whose entire thesis is calm is a bug, not a preference. 200ms is past the
- * threshold where the onset reads as a transient.
- */
-const ENVELOPE_S = 0.2;
-
-/**
- * Two slightly detuned sines through a lowpass, rather than one bare
- * oscillator. The beating between them gives the tone some body, and rolling
- * the top off stops it sounding like a test signal.
- */
-function tone(ac: AudioContext, { from, to, start, duration, peak }: ToneOpts): void {
-  const gain = ac.createGain();
-  const filter = ac.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(Math.max(from, to) * 3.2, start);
-  filter.Q.value = 0.6;
-
-  // The attack and release must fit inside the tone, however short it is.
-  const env = Math.min(ENVELOPE_S, duration * 0.45);
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(peak, start + env);
-  gain.gain.setValueAtTime(peak, start + duration - env);
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-
-  for (const detune of [-4, 4]) {
-    const osc = ac.createOscillator();
-    osc.type = 'sine';
-    osc.detune.value = detune;
-    osc.frequency.setValueAtTime(from, start);
-    if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, start + duration);
-    osc.connect(gain);
-    osc.start(start);
-    osc.stop(start + duration + 0.05);
+  try {
+    ctx = new AudioContext();
+  } catch {
+    return null;
   }
-  gain.connect(filter).connect(ac.destination);
+  return ctx;
 }
 
 /** Diagnostic: where the audio engine currently stands. */
@@ -79,52 +35,129 @@ export function getAudioEngineState(): 'uninitialized' | 'unavailable' | AudioCo
  */
 export function unlockAudio(): void {
   if (!ctx) return;
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
 }
 
 /** Called the first time a cue is actually wanted. */
 export function ensureAudio(): void {
   const ac = getContext();
-  if (ac && ac.state === 'suspended') void ac.resume();
+  if (ac && ac.state === 'suspended') void ac.resume().catch(() => {});
 }
 
-/**
- * Synthesized cues (PRD §5): rising tone on inhale, falling on exhale,
- * soft tick on hold, two-note chime for timed-session completion.
- * No audio files. volume ∈ [0,1]; 0 is silent.
- */
-export function playCue(kind: CueKind, volume: number): void {
-  if (volume <= 0) return;
+type Mix = { out: GainNode; bed: AudioBufferSourceNode; active: Set<AudioScheduledSourceNode> };
+let mix: Mix | undefined;
+let cache: { name: string; buffer: AudioBuffer } | undefined;
+export function stopAudio(fade = 0.045) {
+  if (!ctx || !mix) return;
+  const now = ctx.currentTime;
+  mix.out.gain.cancelScheduledValues(now);
+  mix.out.gain.setTargetAtTime(0, now, fade);
+  for (const src of mix.active) src.stop(now + fade * 6);
+  mix = undefined;
+}
+function startMix(ac: AudioContext, volume: number): Mix {
+  const { texture } = useSettings.getState();
+  if (cache?.name !== texture) cache = { name: texture, buffer: turbulence(ac, texture) };
+  const out = ac.createGain(),
+    bed = ac.createBufferSource(),
+    base = ac.createGain();
+  out.gain.value = volume;
+  out.connect(ac.destination);
+  bed.buffer = cache.buffer;
+  bed.loop = true;
+  base.gain.value = 0;
+  base.gain.setTargetAtTime(0.17, ac.currentTime, 0.36);
+  bed.connect(base).connect(out);
+  bed.start();
+  return { out, bed, active: new Set([bed]) };
+}
+function schedule(m: Mix, src: AudioScheduledSourceNode, at: number, duration: number) {
+  m.active.add(src);
+  src.onended = () => {
+    m.active.delete(src);
+    src.disconnect();
+  };
+  if (src instanceof AudioBufferSourceNode) src.start(at, Math.random() * 5);
+  else src.start(at);
+  src.stop(at + duration);
+}
+
+export function playPhase(
+  kind: PhaseKind,
+  volume: number,
+  seconds: number,
+  range: LevelRange,
+  progress: number,
+) {
+  if (volume <= 0 || progress >= 1) return;
   const ac = getContext();
   if (!ac) return;
+  ensureAudio();
+  const { holdResonance, breathTone, texture } = useSettings.getState();
+  const m = (mix ??= startMix(ac, volume));
+  const hold = kind === 'hold',
+    rise = kind === 'inhale';
+  if (hold && !holdResonance) return;
+  const d = Math.max(0.025, seconds * (1 - progress)),
+    length = d + Math.min(0.95, d * 0.39);
+  const start = ac.currentTime + 0.003;
+  const curve = (fn: (u: number) => number) =>
+    Float32Array.from({ length: 128 }, (_, i) => fn(i / 127));
+  const src = ac.createBufferSource(),
+    filter = ac.createBiquadFilter(),
+    gain = ac.createGain();
+  src.buffer = m.bed.buffer;
+  src.loop = true;
+  filter.type = hold ? 'bandpass' : 'lowpass';
+  filter.Q.value = hold ? 11 : 0.5;
+  if (hold) filter.frequency.value = { Shore: 310, Air: 355, Grove: 393 }[texture];
+  else
+    filter.frequency.setValueCurveAtTime(
+      curve((u) => 550 + 1700 * (rise ? u : 1 - u)),
+      start,
+      d,
+    );
+  gain.gain.setValueCurveAtTime(
+    curve((u) => envelope(u * length, d, hold, rise) * (hold ? 0.94 : 0.62)),
+    start,
+    length,
+  );
+  src.connect(filter).connect(gain).connect(m.out);
+  schedule(m, src, start, length);
+  if (hold || !breathTone) return;
+  const osc = ac.createOscillator(),
+    tone = ac.createGain();
+  osc.setPeriodicWave(
+    ac.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 0.125, 0.032])),
+  );
+  osc.frequency.setValueCurveAtTime(
+    curve((u) => pitchAt(range.start, range.end, progress + (1 - progress) * u)),
+    start,
+    d,
+  );
+  tone.gain.setValueCurveAtTime(
+    curve((u) => {
+      const edge = Math.min(
+        1,
+        (u * d) / Math.min(0.86, d * 0.31),
+        ((1 - u) * d) / Math.min(1.15, d * 0.35),
+      );
+      return 0.095 * breathTone * (0.5 - 0.5 * Math.cos(Math.PI * edge));
+    }),
+    start,
+    d,
+  );
+  osc.connect(tone).connect(m.out);
+  schedule(m, osc, start, d);
+}
 
-  const schedule = () => {
-    const now = ac.currentTime;
-    const peak = 0.25 * Math.min(1, volume);
-    switch (kind) {
-      case 'inhale':
-        tone(ac, { from: 240, to: 400, start: now, duration: 0.7, peak: peak * 0.8 });
-        break;
-      case 'exhale':
-        tone(ac, { from: 400, to: 220, start: now, duration: 0.95, peak: peak * 0.8 });
-        break;
-      case 'hold':
-        // Was a 0.12s pip -- a bare click. A soft, longer, quieter note reads
-        // as "settle here" rather than as a notification.
-        tone(ac, { from: 300, to: 296, start: now, duration: 0.55, peak: peak * 0.4 });
-        break;
-      case 'chime':
-        tone(ac, { from: 523.25, to: 523.25, start: now, duration: 1.4, peak: peak * 0.8 });
-        tone(ac, { from: 659.25, to: 659.25, start: now + 0.22, duration: 1.7, peak: peak * 0.6 });
-        break;
-    }
-  };
-
-  // Scheduling against a suspended context's frozen clock produces
-  // silence — resume first, then schedule against the live clock.
-  if (ac.state === 'suspended') {
-    ac.resume().then(schedule, () => {});
-  } else {
-    schedule();
+// A preview must never leave a looping background behind.
+export function playCue(kind: PhaseKind, volume: number) {
+  stopAudio();
+  playPhase(kind, volume, 2, { start: 0, end: 1 }, 0);
+  if (mix && ctx) {
+    const now = ctx.currentTime;
+    mix.out.gain.setTargetAtTime(0, now + 1.85, 0.25);
+    mix.bed.stop(now + 3.5);
   }
 }

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import type { BreathPattern } from '../engine/patterns';
 import { useBreathSession } from '../components/Pacer/useBreathSession';
 import { formatSummary } from '../components/SessionHUD/sessionFormat';
-import { playCue } from '../engine/audio';
+
 import { useSettings } from '../store/useSettings';
 
 interface Summary {
@@ -24,10 +24,6 @@ export function useSessionLifecycle(pattern: BreathPattern) {
       onFrame((snap) => {
         const last = previous.current;
         previous.current = snap.status;
-        if (snap.status === 'closing' && last !== 'closing' && snap.timedOut) {
-          const { audioCues, volume } = useSettings.getState();
-          if (audioCues) playCue('chime', volume);
-        }
         if (snap.status === 'idle' && last !== 'idle') {
           setSummary({ pattern, time: formatSummary(snap.elapsed), cycles: snap.cycles });
         }

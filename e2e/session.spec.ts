@@ -181,3 +181,67 @@ test('Box crosses the target during an inhale and ends after exhaling', async ({
   await expect(page.getByText('Box Breathing · 3 min 8')).toBeVisible();
   await expect(page.getByText('11 cycles', { exact: true })).toBeVisible();
 });
+
+test('Tidal Opal renders and suspends sound on pause and mute', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    // Exercise real browser scheduling without sending audio to the device.
+    const connect = AudioNode.prototype.connect;
+    const counts = { starts: 0, stops: 0 };
+    Object.assign(window, { counts });
+    AudioNode.prototype.connect = function (this: AudioNode, dest: AudioNode, ...args: number[]) {
+      if (dest instanceof AudioDestinationNode) return dest;
+      return Reflect.apply(connect, this, [dest, ...args]);
+    } as typeof connect;
+    const start = AudioBufferSourceNode.prototype.start;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      counts.starts++;
+      start.apply(this, args);
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      counts.stops++;
+      stop.apply(this, args);
+    };
+  });
+  await page.goto('/?pattern=sigh');
+  const art = page.locator('button[data-status] canvas');
+  await expect(art).toBeVisible();
+  const center = () =>
+    art.evaluate((el: HTMLCanvasElement) =>
+      Array.from(el.getContext('2d')!.getImageData(el.width / 2, el.height / 2, 1, 1).data),
+    );
+  const idle = await center();
+  expect(idle[3]).toBe(255);
+  const speaker = button(page, 'Session sounds');
+  await speaker.click();
+  await begin(page).click();
+  const count = () =>
+    page.evaluate(
+      () => (window as unknown as { counts: { starts: number; stops: number } }).counts,
+    );
+  await expect.poll(async () => (await count()).starts).toBeGreaterThanOrEqual(4);
+  await expect.poll(center).not.toEqual(idle);
+  await button(page, 'Pause breathing session').click();
+  const paused = await count();
+  expect(paused.stops).toBeGreaterThanOrEqual(paused.starts);
+  await button(page, 'Resume breathing session').click();
+  await expect.poll(async () => (await count()).starts).toBeGreaterThan(paused.starts);
+  await speaker.click();
+  const muted = await count();
+  expect(muted.stops).toBeGreaterThanOrEqual(muted.starts);
+  expect(errors).toEqual([]);
+});
+test('soundscape preferences survive reload', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Open settings').click();
+  await page.getByRole('combobox', { name: 'Soundscape' }).selectOption('Air');
+  await page.getByLabel('Resonance on holds').uncheck();
+  await page.getByLabel('Breath tone').press('Home');
+  await page.reload();
+  await button(page, 'Open settings').click();
+  await expect(page.getByRole('combobox', { name: 'Soundscape' })).toHaveValue('Air');
+  await expect(page.getByLabel('Resonance on holds')).not.toBeChecked();
+  await expect(page.getByLabel('Breath tone')).toHaveValue('0');
+});

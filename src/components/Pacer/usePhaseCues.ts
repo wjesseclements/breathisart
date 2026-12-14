@@ -1,34 +1,50 @@
-import { useEffect, useRef } from 'react';
-import { ensureAudio, playCue } from '../../engine/audio';
+import { useEffect } from 'react';
+import { playPhase, stopAudio } from '../../engine/audio';
+import type { Phase } from '../../engine/patterns';
 import { useSettings } from '../../store/useSettings';
+import { phaseLevelRanges } from './pacerMath';
 import type { BreathSession } from './useBreathSession';
 
-/**
- * Fires audio tones and haptic pulses on phase transitions (and the first
- * phase of a session). The cycle+phase dedup key persists across pauses so
- * resuming mid-phase never re-cues; it resets only when the session ends,
- * so the next session cues its first phase again.
- */
-export function usePhaseCues(session: BreathSession): void {
-  const audioCues = useSettings((s) => s.audioCues);
-  const volume = useSettings((s) => s.volume);
-  const haptics = useSettings((s) => s.haptics);
-  const prevKeyRef = useRef<string | null>(null);
-
-  const { status, phaseIndex, cycles, phase } = session;
+// Haptics announce each boundary once. Sound can rejoin a phase on resume
+// or unmute, using the same normalized progress as the orb.
+export function usePhaseCues({ onFrame }: BreathSession, phases: readonly Phase[]) {
   useEffect(() => {
-    if (status === 'idle') {
-      prevKeyRef.current = null;
-      return;
-    }
-    if (status !== 'running') return;
-    const key = `${cycles}:${phaseIndex}`;
-    if (prevKeyRef.current === key) return;
-    prevKeyRef.current = key;
-    if (audioCues) {
-      ensureAudio();
-      playCue(phase.kind, volume);
-    }
-    if (haptics && 'vibrate' in navigator) navigator.vibrate(20);
-  }, [status, phaseIndex, cycles, phase, audioCues, volume, haptics]);
+    const ranges = phaseLevelRanges(phases);
+    let leading = false,
+      pulse = '',
+      played = '',
+      active = false;
+    const unsubscribe = onFrame((snap) => {
+      const { status, cycles, phaseIndex, phase, t } = snap;
+      if (status !== 'running') {
+        if (active || (status === 'leading' && !leading)) {
+          stopAudio(status === 'closing' && snap.timedOut ? 0.55 : 0.045);
+        }
+        leading = status === 'leading';
+        active = false;
+        played = '';
+        if (status === 'idle') pulse = '';
+        return;
+      }
+      if (!active) stopAudio();
+      active = true;
+      const { audioCues, volume, haptics } = useSettings.getState();
+      const id = cycles + ':' + phaseIndex;
+      if (pulse !== id) {
+        pulse = id;
+        if (haptics && 'vibrate' in navigator) navigator.vibrate(20);
+      }
+      if (!audioCues || volume === 0) {
+        if (played) stopAudio();
+        played = '';
+      } else if (played !== id) {
+        played = id;
+        playPhase(phase.kind, volume, phase.seconds, ranges[phaseIndex], t);
+      }
+    });
+    return () => {
+      unsubscribe();
+      stopAudio();
+    };
+  }, [onFrame, phases]);
 }

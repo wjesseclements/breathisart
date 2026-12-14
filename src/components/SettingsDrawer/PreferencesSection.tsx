@@ -131,8 +131,8 @@ export function PreferencesSection() {
             two levels deep in here, nobody found it. Say where it went rather
             than leaving this section looking like a dead end. */}
         <p className="text-meta text-ink-faint">
-          The speaker on the home screen controls phase tones and the finishing chime. You can play
-          a test tone here even when session sounds are off.
+          The speaker on the home screen controls the soundscape, breath tone and finish. You can
+          play a test tone here even when session sounds are off.
         </p>
         <label className={toggleLabel}>
           Volume
@@ -149,6 +149,39 @@ export function PreferencesSection() {
             }}
             aria-label="Cue volume"
             className="h-6 w-36 cursor-pointer accent-[rgb(var(--accent-core))]"
+          />
+        </label>
+        <label className={toggleLabel}>
+          Soundscape
+          <select
+            value={s.texture}
+            className="min-h-11 rounded-lg bg-surface-sunken px-3"
+            onChange={(e) => s.setTexture(e.target.value as typeof s.texture)}
+          >
+            <option>Shore</option>
+            <option>Air</option>
+            <option>Grove</option>
+          </select>
+        </label>
+        <label className={toggleLabel}>
+          Breath tone
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={s.breathTone}
+            onChange={(e) => s.setBreathTone(Number(e.target.value))}
+            className="h-6 w-36 cursor-pointer accent-[rgb(var(--accent-core))]"
+          />
+        </label>
+        <label className={toggleLabel}>
+          Resonance on holds
+          <input
+            type="checkbox"
+            checked={s.holdResonance}
+            onChange={(e) => s.setHoldResonance(e.target.checked)}
+            className="size-5 accent-[rgb(var(--accent-core))]"
           />
         </label>
         <button type="button" onClick={playTestTone} className={`${chip} ${chipOff} self-start`}>
