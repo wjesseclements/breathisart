@@ -4,7 +4,7 @@ export interface Phase {
   kind: PhaseKind;
   /** 0.5–60, decimals allowed (e.g. 5.5s coherent breathing). */
   seconds: number;
-  /** Display override, e.g. "Top-off sip" for the sigh's second inhale. */
+  /** Display override, e.g. "Inhale again" for the sigh's second inhale. */
   label?: string;
 }
 
@@ -116,7 +116,7 @@ export const BUILT_IN_PATTERNS: BreathPattern[] = [
     id: 'box',
     chipLabel: 'Box',
     name: 'Box Breathing',
-    tagline: 'Equal sides — steady composure under pressure',
+    tagline: 'Four equal parts, with a hold after each inhale and exhale.',
     phases: [
       { kind: 'inhale', seconds: 4 },
       { kind: 'hold', seconds: 4 },
@@ -130,7 +130,7 @@ export const BUILT_IN_PATTERNS: BreathPattern[] = [
     id: '478',
     chipLabel: '4-7-8',
     name: '4-7-8',
-    tagline: 'Popularised for winding down towards sleep',
+    tagline: 'A long hold followed by a slow exhale.',
     phases: [
       { kind: 'inhale', seconds: 4 },
       { kind: 'hold', seconds: 7 },
@@ -143,7 +143,7 @@ export const BUILT_IN_PATTERNS: BreathPattern[] = [
     id: 'coherent',
     chipLabel: 'Coherent',
     name: 'Coherent Breathing',
-    tagline: 'The standard pace in heart-rate-variability research',
+    tagline: 'Equal inhales and exhales, with no holds.',
     phases: [
       { kind: 'inhale', seconds: 5.5 },
       { kind: 'exhale', seconds: 5.5 },
@@ -155,7 +155,7 @@ export const BUILT_IN_PATTERNS: BreathPattern[] = [
     id: 'calm',
     chipLabel: 'Calm',
     name: 'Extended Exhale',
-    tagline: 'Gentle starter — exhale a little longer than you inhale',
+    tagline: 'Breathe out a little longer than you breathe in.',
     phases: [
       { kind: 'inhale', seconds: 4 },
       { kind: 'exhale', seconds: 6 },
@@ -167,10 +167,10 @@ export const BUILT_IN_PATTERNS: BreathPattern[] = [
     id: 'sigh',
     chipLabel: 'Sigh',
     name: 'Physiological Sigh',
-    tagline: 'Two inhales through the nose, one long exhale',
+    tagline: 'Two inhales through the nose, then one long exhale.',
     phases: [
       { kind: 'inhale', seconds: 3 },
-      { kind: 'inhale', seconds: 1.5, label: 'Top-off sip' },
+      { kind: 'inhale', seconds: 1.5, label: 'Inhale again' },
       { kind: 'exhale', seconds: 6 },
     ],
     cycleSuggestion: 'Even 1–3 cycles can help',

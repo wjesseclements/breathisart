@@ -26,8 +26,8 @@ describe('formatSummary', () => {
   });
 
   it('floors rather than rounding — 90s is never "2 min"', () => {
-    expect(formatSummary(90)).toBe('1 min 30');
-    expect(formatSummary(119)).toBe('1 min 59');
+    expect(formatSummary(90)).toBe('1 min 30 sec');
+    expect(formatSummary(119)).toBe('1 min 59 sec');
     expect(formatSummary(360)).toBe('6 min');
   });
 

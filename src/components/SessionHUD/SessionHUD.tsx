@@ -96,7 +96,7 @@ export function SessionHUD({
             {limitSeconds === null
               ? formatClock(session.elapsedSeconds)
               : session.elapsedSeconds >= limitSeconds
-                ? 'Finish this breath'
+                ? 'Finishing'
                 : formatRemaining(limitSeconds - session.elapsedSeconds)}
           </span>
         )}
@@ -144,9 +144,9 @@ export function SessionHUD({
         {closing
           ? ''
           : session.status === 'leading'
-            ? 'Settling'
+            ? ''
             : limitSeconds !== null && session.elapsedSeconds >= limitSeconds
-              ? 'Finish this breath'
+              ? 'Finishing'
               : `${pattern.name} · cycle ${session.cycles + 1}`}
       </p>
     </div>

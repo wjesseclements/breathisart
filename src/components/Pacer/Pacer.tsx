@@ -7,7 +7,7 @@ import { phaseWord } from './pacerMath';
 
 import { applyAccent } from './pacerTheme';
 import { useIsDarkTheme } from './useIsDarkTheme';
-import { PatternTitle } from './PatternTitle';
+
 import { PhaseWord } from './PhaseWord';
 import { ProgressRing } from './ProgressRing';
 import { createOrbPainter } from './createOrbPainter';
@@ -26,6 +26,7 @@ interface PacerProps {
    * False while the post-session summary is up: the summary already names the
    * pattern, so showing the identity block too printed "Box Breathing" twice.
    */
+  picker: React.ReactNode;
   showTitle?: boolean;
 }
 
@@ -37,7 +38,7 @@ interface PacerProps {
  * shortcut. All per-frame painting lives in `createOrbPainter`, and the layer
  * stack lives in `paintOpal`.
  */
-export function Pacer({ pattern, session, roomLightRef, showTitle = true }: PacerProps) {
+export function Pacer({ picker, pattern, session, roomLightRef, showTitle = true }: PacerProps) {
   const reducedMotion = usePrefersReducedMotion();
   const isDark = useIsDarkTheme();
 
@@ -101,6 +102,7 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
   const { toggle } = session;
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if (e.code !== 'Space') return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, input, select, textarea, [role="button"], [role="dialog"]'))
@@ -125,13 +127,13 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
     : closing
       ? 'Session ending'
       : leading
-        ? 'Skip the settling beat and breathe in now'
+        ? 'Skip the countdown'
         : `${status === 'running' ? 'Pause' : 'Resume'} breathing session`;
   // Announce the duration too: without it a non-visual user gets "Hold" and no
   // way to pace, while sighted users get a ring and a numeral.
   const currentPhase = phases[wordIndex] ?? session.phase;
   const announcement = closing
-    ? 'Session complete'
+    ? 'Session ended'
     : leading
       ? `Settle in, starting in ${session.leadSeconds}`
       : status === 'running'
@@ -144,7 +146,7 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
     // `land:contents`: in landscape the orb and the words become cells of the
     // page grid in Home rather than a stack, so the orb can have a column of
     // its own. See the grid on <main>.
-    <div className="flex flex-col items-center gap-8 sm:gap-10 land:contents">
+    <div className="pacer flex flex-col items-center gap-8 sm:gap-10 land:contents">
       <button
         type="button"
         onClick={session.toggle}
@@ -178,7 +180,7 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
         at the exact moment you are being asked to settle.
       */}
       <div
-        className={`grid w-full grid-cols-1 grid-rows-1 place-items-center land:[grid-area:2/1] ${
+        className={`identitySlot grid w-full grid-cols-1 grid-rows-1 place-items-center land:[grid-area:2/1] ${
           // In landscape this cell has no orb to hold in place, so while the
           // session summary is up (both states in it invisible) it gives its
           // height back rather than holding ~80px of nothing above the summary.
@@ -191,7 +193,7 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
             idle && showTitle ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
         >
-          <PatternTitle pattern={pattern} />
+          {idle && showTitle ? picker : null}
         </div>
         <div
           aria-hidden={idle}
@@ -200,12 +202,24 @@ export function Pacer({ pattern, session, roomLightRef, showTitle = true }: Pace
           }`}
         >
           <PhaseWord
-            sizeClass={leading || closing ? 'text-title' : wordSizeClass}
+            sizeClass={leading ? 'text-title' : wordSizeClass}
             text={
-              closing ? 'That’s it. Take a moment.' : leading ? leadWord : phaseWord(currentPhase)
+              status === 'paused'
+                ? 'Paused'
+                : closing
+                  ? ''
+                  : leading
+                    ? leadWord
+                    : phaseWord(currentPhase)
             }
             countdown={
-              closing ? null : leading ? session.leadSeconds : showCountdown ? secondsLeft : null
+              closing || status === 'paused'
+                ? null
+                : leading
+                  ? session.leadSeconds
+                  : showCountdown
+                    ? secondsLeft
+                    : null
             }
             reducedMotion={reducedMotion}
           />

@@ -24,5 +24,5 @@ export function formatSummary(elapsedSeconds: number): string {
   if (total < 60) return `${total} sec`;
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
-  return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds}`;
+  return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} sec`;
 }

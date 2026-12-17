@@ -5,6 +5,10 @@ const QUERY = '(prefers-color-scheme: dark)';
 
 /** Applies the theme preference as a `dark` class on <html>. */
 export function useApplyTheme(): void {
+  const dim = useSettings((s) => s.dim);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dim', dim);
+  }, [dim]);
   const theme = useSettings((s) => s.theme);
 
   useEffect(() => {

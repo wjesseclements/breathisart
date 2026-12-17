@@ -45,7 +45,7 @@ describe('phase sequencing', () => {
     expect(engine.tick(1_000).phase.kind).toBe('inhale');
     const secondSip = engine.tick(3_500);
     expect(secondSip.phase.kind).toBe('inhale');
-    expect(secondSip.phase.label).toBe('Top-off sip');
+    expect(secondSip.phase.label).toBe('Inhale again');
     expect(engine.tick(5_000).phase.kind).toBe('exhale');
   });
 

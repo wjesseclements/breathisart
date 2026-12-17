@@ -15,7 +15,7 @@ test('idle, skip, pause, resume, finish and repeat', async ({ page }) => {
   await expect(begin(page)).toBeVisible();
   await begin(page).click();
   await button(page, 'Skip').click();
-  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(button(page, 'Box Breathing')).toHaveCount(0);
   for (let i = 0; i < 7; i++) {
     await page.keyboard.press('Tab');
     expect(
@@ -27,8 +27,8 @@ test('idle, skip, pause, resume, finish and repeat', async ({ page }) => {
   await button(page, 'Resume breathing session').click();
   await page.keyboard.press('Escape');
   await page.clock.fastForward(3000);
-  await expect(button(page, 'Again')).toBeVisible();
-  await button(page, 'Again').click();
+  await expect(button(page, 'Repeat')).toBeVisible();
+  await button(page, 'Repeat').click();
   await expect(button(page, 'Skip')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.clock.fastForward(3000);
@@ -38,11 +38,11 @@ test('idle, skip, pause, resume, finish and repeat', async ({ page }) => {
 test('sigh shortcut preserves instant start and second cue', async ({ page }) => {
   await page.clock.install();
   await page.goto('/?pattern=sigh');
-  await expect(page.getByRole('radio', { name: 'Sigh' })).toBeChecked();
+  await expect(button(page, 'Physiological Sigh')).toBeVisible();
   await begin(page).click();
   await expect(button(page, 'Pause breathing session')).toBeVisible();
   await page.clock.fastForward(3200);
-  await expect(page.getByText(/Top-off sip/i).first()).toBeAttached();
+  await expect(page.getByText(/Inhale again/i).first()).toBeAttached();
 });
 test('custom minutes, drawer focus and restoration', async ({ page }) => {
   await page.goto('/');
@@ -74,20 +74,23 @@ test('legacy storage keeps valid patterns and recovers selection', async ({ page
     ],
   });
   await page.goto('/');
-  await expect(page.getByRole('radio', { name: 'Box' })).toBeChecked();
-  await expect(page.getByRole('radio', { name: 'Good' })).toBeVisible();
+  await expect(button(page, 'Box Breathing')).toBeVisible();
+  await button(page, 'Box Breathing').click();
+  await expect(page.getByRole('button', { name: /^Good/ })).toBeVisible();
 });
 test('shared pattern saved, edited, reloaded and deleted', async ({ page }) => {
   await page.goto('/?p=in4-out4&n=Ocean');
   await button(page, 'Save this pattern').click();
+  await button(page, 'Ocean').click();
   await button(page, 'Edit Ocean').click();
   await page.getByPlaceholder('e.g. Evening wind-down').fill('Lake');
   await button(page, 'Save').click();
   await page.reload();
-  await expect(page.getByRole('radio', { name: 'Lake' })).toBeChecked();
+  await expect(button(page, 'Lake')).toBeVisible();
+  await button(page, 'Lake').click();
   await button(page, 'Edit Lake').click();
   await button(page, 'Delete').click();
-  await expect(page.getByRole('radio', { name: 'Lake' })).toHaveCount(0);
+  await expect(button(page, 'Lake')).toHaveCount(0);
 });
 test('timer crosses multiple phases and closes once while muted', async ({ page }) => {
   await page.clock.install();
@@ -105,8 +108,8 @@ test('timer crosses multiple phases and closes once while muted', async ({ page 
   await page.clock.fastForward(181005);
   await expect(button(page, 'Session ending')).toBeVisible();
   await page.clock.fastForward(3000);
-  await expect(page.getByText('180 cycles', { exact: true })).toBeVisible();
-  await expect(page.getByText('Quick · 3 min')).toBeVisible();
+  await expect(page.getByText('3 min · 180 cycles', { exact: true })).toBeVisible();
+  await expect(page.getByText('Quick', { exact: true })).toBeVisible();
   await expect(page).not.toHaveTitle('Unexpected audio');
 });
 test('visibility pause and return', async ({ page }) => {
@@ -126,7 +129,7 @@ test('visibility pause and return', async ({ page }) => {
   await visibility('hidden');
   await page.clock.fastForward(121000);
   await visibility('visible');
-  await expect(button(page, 'Again')).toBeVisible();
+  await expect(button(page, 'Repeat')).toBeVisible();
 });
 test('reduced motion disables idle animation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -159,15 +162,16 @@ test('new pattern can be created and reached by keyboard among many saved patter
     })),
   });
   await page.goto('/');
-  await button(page, 'Custom').click();
+  await button(page, 'Box Breathing').click();
+  await page.getByRole('button', { name: /New pattern/ }).click();
   await page.getByPlaceholder('e.g. Evening wind-down').fill('Quiet');
   await button(page, 'Save').click();
-  const selected = page.getByRole('radio', { name: 'Quiet' });
-  await expect(selected).toBeChecked();
+  const selected = button(page, 'Quiet');
+  await expect(selected).toBeVisible();
   await expect(selected).toBeInViewport();
   await selected.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: 'Box' })).toBeFocused();
+  await expect(button(page, 'Box Breathing')).toBeFocused();
 });
 test('Box crosses the target during an inhale and ends after exhaling', async ({ page }) => {
   await page.clock.install();
@@ -175,11 +179,11 @@ test('Box crosses the target during an inhale and ends after exhaling', async ({
   await page.goto('/');
   await begin(page).click();
   await page.clock.fastForward(181000);
-  await expect(page.getByText('Finish this breath', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Finishing', { exact: true }).last()).toBeVisible();
   await page.clock.fastForward(7500);
   await page.clock.fastForward(3000);
-  await expect(page.getByText('Box Breathing · 3 min 8')).toBeVisible();
-  await expect(page.getByText('11 cycles', { exact: true })).toBeVisible();
+  await expect(page.getByText('Box Breathing', { exact: true })).toBeVisible();
+  await expect(page.getByText('3 min 8 sec · 11 cycles', { exact: true })).toBeVisible();
 });
 
 test('Tidal Opal renders and suspends sound on pause and mute', async ({ page }) => {
@@ -244,4 +248,25 @@ test('soundscape preferences survive reload', async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Soundscape' })).toHaveValue('Air');
   await expect(page.getByLabel('Resonance on holds')).not.toBeChecked();
   await expect(page.getByLabel('Breath tone')).toHaveValue('0');
+});
+test('dim mode and duration survive reload, pattern menu restores focus', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Open settings').click();
+  await page.getByLabel('Dim in dark mode').check();
+  await button(page, 'Close settings').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await button(page, 'Open-ended').click();
+  await page.getByLabel('Minutes', { exact: true }).fill('17');
+  await button(page, 'Apply').click();
+  await page.reload();
+  await expect(button(page, '17 min')).toBeVisible();
+  await expect(page.locator('.scene canvas').first()).toHaveCSS('filter', /brightness/);
+  const pattern = button(page, 'Box Breathing');
+  await pattern.focus();
+  await pattern.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(pattern).toBeFocused();
+  await pattern.click();
+  await page.getByRole('button', { name: /^Extended Exhale/ }).click();
+  await expect(button(page, 'Extended Exhale')).toBeVisible();
 });

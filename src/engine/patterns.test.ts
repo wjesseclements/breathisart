@@ -28,7 +28,7 @@ describe('built-in patterns', () => {
   it('the physiological sigh has two inhales (the schema must allow this)', () => {
     const sigh = BUILT_IN_PATTERNS.find((p) => p.id === 'sigh');
     expect(sigh?.phases.filter((p) => p.kind === 'inhale')).toHaveLength(2);
-    expect(sigh?.phases[1].label).toBe('Top-off sip');
+    expect(sigh?.phases[1].label).toBe('Inhale again');
   });
 
   it('finds patterns by id and returns undefined for unknown ids', () => {

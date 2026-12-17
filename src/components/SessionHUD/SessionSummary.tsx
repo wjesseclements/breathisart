@@ -27,19 +27,23 @@ export function SessionSummary({
   return (
     <div role="status" className="flex flex-col items-center gap-4">
       <div className="flex flex-col items-center gap-1">
-        <p className="font-display text-title font-light text-ink-strong">
-          {patternName} · {time}
-        </p>
-        <p className="text-label uppercase text-ink-faint">
-          {cycles} {cycles === 1 ? 'cycle' : 'cycles'}
+        <p className="font-display text-title font-light text-ink-strong">{patternName}</p>
+        <p className="text-meta text-ink-muted">
+          {time}
+          {cycles > 0 && (
+            <>
+              {' '}
+              · {cycles} {cycles === 1 ? 'cycle' : 'cycles'}
+            </>
+          )}
         </p>
       </div>
       <div className="flex items-center gap-3">
-        <button type="button" autoFocus onClick={onAgain} className={primaryButton}>
-          Again
-        </button>
-        <button type="button" onClick={onDone} className={pillButton}>
+        <button type="button" autoFocus onClick={onDone} className={primaryButton}>
           Done
+        </button>
+        <button type="button" onClick={onAgain} className={pillButton}>
+          Repeat
         </button>
       </div>
     </div>

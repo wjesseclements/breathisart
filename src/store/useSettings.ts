@@ -13,6 +13,8 @@ export type MotionPreference = 'system' | 'reduced';
 
 export type Texture = 'Shore' | 'Air' | 'Grove';
 interface SettingsState {
+  dim: boolean;
+  setDim: (value: boolean) => void;
   texture: Texture;
   breathTone: number;
   holdResonance: boolean;
@@ -86,6 +88,7 @@ function restore(raw: unknown, defaults: SettingsState): SettingsState {
   const result = { ...defaults };
   for (const key of [
     'showCountdown',
+    'dim',
     'holdResonance',
     'audioCues',
     'haptics',
@@ -140,6 +143,8 @@ export const useSettings = create<SettingsState>()(
       customPatterns: [],
       audioCues: false,
       volume: 0.6,
+      dim: false,
+      setDim: (dim) => set({ dim }),
       texture: 'Shore',
       breathTone: 0.45,
       holdResonance: true,

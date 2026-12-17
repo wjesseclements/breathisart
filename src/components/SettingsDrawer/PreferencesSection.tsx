@@ -131,8 +131,8 @@ export function PreferencesSection() {
             two levels deep in here, nobody found it. Say where it went rather
             than leaving this section looking like a dead end. */}
         <p className="text-meta text-ink-faint">
-          The speaker on the home screen controls the soundscape, breath tone and finish. You can
-          play a test tone here even when session sounds are off.
+          Use the speaker on the home screen to turn session sounds on or off. You can preview
+          sounds here anytime.
         </p>
         <label className={toggleLabel}>
           Volume
@@ -185,7 +185,7 @@ export function PreferencesSection() {
           />
         </label>
         <button type="button" onClick={playTestTone} className={`${chip} ${chipOff} self-start`}>
-          Play test tone
+          Preview sound
         </button>
         {audioStatus && <p className="text-xs text-ink-faint">{audioStatus}</p>}
       </section>
@@ -207,6 +207,15 @@ export function PreferencesSection() {
       <section className="flex flex-col gap-3">
         <h3 className={heading}>Display</h3>
         <label className={toggleLabel}>
+          Dim in dark mode
+          <input
+            type="checkbox"
+            className={checkbox}
+            checked={s.dim}
+            onChange={(e) => s.setDim(e.target.checked)}
+          />
+        </label>
+        <label className={toggleLabel}>
           Countdown numbers
           <input
             type="checkbox"
@@ -226,7 +235,7 @@ export function PreferencesSection() {
           onChange={s.setTheme}
         />
         <label className={toggleLabel}>
-          Spoken phase cues
+          Screen reader cues
           <input
             type="checkbox"
             checked={s.spokenCues}
@@ -246,9 +255,9 @@ export function PreferencesSection() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h3 className={heading}>Settling beat</h3>
+        <h3 className={heading}>Start countdown</h3>
         <OptionChips
-          label="Settling beat"
+          label="Start countdown"
           value={s.leadInSeconds}
           options={[
             { label: 'Off', value: 0 },
@@ -258,8 +267,7 @@ export function PreferencesSection() {
           onChange={s.setLeadIn}
         />
         <p className="text-meta text-ink-faint">
-          A moment to settle before the first inhale. The physiological sigh always starts
-          immediately.
+          Choose how long to settle in. Physiological Sigh starts right away.
         </p>
       </section>
 
