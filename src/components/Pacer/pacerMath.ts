@@ -100,3 +100,34 @@ const WORDS: Record<PhaseKind, string> = {
 export function phaseWord(phase: Phase): string {
   return phase.label ?? WORDS[phase.kind];
 }
+
+// Area under a smoothstep velocity ramp, measured in seconds.
+function rampDistance(seconds: number, width: number) {
+  const u = seconds / width;
+  return width * u * u * u * (1 - u / 2);
+}
+
+// Remap presentation progress only. The engine, countdown and cue boundaries
+// stay on real time. Short phases contribute at most half their length per turn.
+export function phaseProgressMaps(phases: readonly Phase[]) {
+  const turnSeconds = 1.5;
+  const widths = phases.map((phase, i) => {
+    const next = phases[(i + 1) % phases.length];
+    if (phase.kind === 'hold' || next.kind === 'hold' || phase.kind === next.kind) return 0;
+    return Math.min(turnSeconds, phase.seconds, next.seconds) / 2;
+  });
+  return phases.map(({ seconds }, i) => {
+    const entry = widths[(i + widths.length - 1) % widths.length];
+    const exit = widths[i];
+    if (!entry && !exit) return (t: number) => t;
+    // Each ramp covers half the distance of the same time at full speed.
+    const distance = seconds - (entry + exit) / 2;
+    return (t: number) => {
+      const elapsed = t * seconds;
+      const remaining = seconds - elapsed;
+      if (elapsed < entry) return rampDistance(elapsed, entry) / distance;
+      if (remaining < exit) return 1 - rampDistance(remaining, exit) / distance;
+      return (elapsed - entry / 2) / distance;
+    };
+  });
+}

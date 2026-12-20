@@ -88,6 +88,7 @@ export function playPhase(
   seconds: number,
   range: LevelRange,
   progress: number,
+  mapProgress: (t: number) => number = (t) => t,
 ) {
   if (volume <= 0 || progress >= 1) return;
   const ac = getContext();
@@ -131,7 +132,7 @@ export function playPhase(
     ac.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 0.125, 0.032])),
   );
   osc.frequency.setValueCurveAtTime(
-    curve((u) => pitchAt(range.start, range.end, progress + (1 - progress) * u)),
+    curve((u) => pitchAt(range.start, range.end, mapProgress(progress + (1 - progress) * u))),
     start,
     d,
   );

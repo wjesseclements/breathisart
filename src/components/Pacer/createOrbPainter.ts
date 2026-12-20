@@ -1,7 +1,7 @@
 import { type RefObject } from 'react';
 import type { EngineSnapshot } from '../../engine/breathEngine';
 import type { Phase } from '../../engine/patterns';
-import { easeBreath, breathLevel, phaseLevelRanges } from './pacerMath';
+import { easeBreath, breathLevel, phaseLevelRanges, phaseProgressMaps } from './pacerMath';
 import { createTide } from './tide';
 import { paintOpal } from './paintOpal';
 
@@ -14,6 +14,7 @@ export function createOrbPainter(
   room?: RefObject<HTMLDivElement>,
 ) {
   const ranges = phaseLevelRanges(phases);
+  const progressMaps = phaseProgressMaps(phases);
   const period = phases.reduce((sum, p) => sum + p.seconds, 0);
   let water = createTide(ranges[0].start);
   let last = 0,
@@ -22,7 +23,7 @@ export function createOrbPainter(
     const c = canvas.current?.getContext('2d');
     if (!c) return;
     const index = snap?.phaseIndex ?? 0,
-      t = snap?.t ?? 0;
+      t = progressMaps[index](snap?.t ?? 0);
     const phase = phases[index],
       range = ranges[index];
     const elapsed = snap?.elapsed ?? 0,

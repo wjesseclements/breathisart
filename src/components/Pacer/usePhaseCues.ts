@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { playPhase, stopAudio } from '../../engine/audio';
 import type { Phase } from '../../engine/patterns';
 import { useSettings } from '../../store/useSettings';
-import { phaseLevelRanges } from './pacerMath';
+import { phaseLevelRanges, phaseProgressMaps } from './pacerMath';
 import type { BreathSession } from './useBreathSession';
 
 // Haptics announce each boundary once. Sound can rejoin a phase on resume
@@ -10,6 +10,7 @@ import type { BreathSession } from './useBreathSession';
 export function usePhaseCues({ onFrame }: BreathSession, phases: readonly Phase[]) {
   useEffect(() => {
     const ranges = phaseLevelRanges(phases);
+    const progressMaps = phaseProgressMaps(phases);
     let leading = false,
       pulse = '',
       played = '',
@@ -39,7 +40,14 @@ export function usePhaseCues({ onFrame }: BreathSession, phases: readonly Phase[
         played = '';
       } else if (played !== id) {
         played = id;
-        playPhase(phase.kind, volume, phase.seconds, ranges[phaseIndex], t);
+        playPhase(
+          phase.kind,
+          volume,
+          phase.seconds,
+          ranges[phaseIndex],
+          t,
+          progressMaps[phaseIndex],
+        );
       }
     });
     return () => {
