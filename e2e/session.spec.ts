@@ -85,11 +85,14 @@ test('shared pattern saved, edited, reloaded and deleted', async ({ page }) => {
   await button(page, 'Ocean').click();
   await button(page, 'Edit Ocean').click();
   await page.getByPlaceholder('e.g. Evening wind-down').fill('Lake');
-  await button(page, 'Save').click();
+  await button(page, 'Save changes').click();
   await page.reload();
   await expect(button(page, 'Lake')).toBeVisible();
   await button(page, 'Lake').click();
   await button(page, 'Edit Lake').click();
+  await button(page, 'Delete pattern').click();
+  await button(page, 'Keep editing').click();
+  await button(page, 'Delete pattern').click();
   await button(page, 'Delete').click();
   await expect(button(page, 'Lake')).toHaveCount(0);
 });
@@ -166,7 +169,7 @@ test('new pattern can be created and reached by keyboard among many saved patter
   await button(page, 'Box Breathing').click();
   await page.getByRole('button', { name: /New pattern/ }).click();
   await page.getByPlaceholder('e.g. Evening wind-down').fill('Quiet');
-  await button(page, 'Save').click();
+  await button(page, 'Save pattern').click();
   const selected = button(page, 'Quiet');
   await expect(selected).toBeVisible();
   await expect(selected).toBeInViewport();
@@ -296,4 +299,38 @@ test('settings accordion exposes pattern management and persists countdown', asy
   await page.reload();
   await button(page, 'Open settings').click();
   await expect(panel.getByRole('button', { name: /Breathing.*5 sec/ })).toBeVisible();
+});
+test('Tidal Studio templates, holds, preview and discard preserve the session', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await button(page, 'Box Breathing').click();
+  await page.getByRole('button', { name: /New pattern/ }).click();
+  const start = button(page, 'Start from');
+  await start.focus();
+  await start.press('Enter');
+  const menu = page.getByRole('dialog', { name: 'Start from' });
+  await expect(menu.getByRole('button')).toHaveCount(6);
+  await page.keyboard.press('Escape');
+  await expect(start).toBeFocused();
+  await start.click();
+  await menu.getByRole('button', { name: /Physiological Sigh/ }).click();
+  await expect(page.getByLabel('Phase 2 seconds')).toHaveValue('1.5');
+  await start.click();
+  await menu.getByRole('button', { name: /Coherent Breathing/ }).click();
+  await button(page, 'Lengthen Hold in').click();
+  await expect(page.getByLabel('Hold in seconds')).toHaveValue('0.5');
+  await expect(page.locator('.dial > svg > circle')).toHaveCount(3);
+  await button(page, 'Try pattern').click();
+  await button(page, 'Sound off').click();
+  await button(page, 'Pause preview').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Inhale seconds')).toHaveValue('5.5');
+  await page.keyboard.press('Escape');
+  await button(page, 'Keep editing').click();
+  await expect(page.getByLabel('Hold in seconds')).toHaveValue('0.5');
+  await page.keyboard.press('Escape');
+  await button(page, 'Discard').click();
+  await expect(begin(page)).toBeVisible();
+  await expect(button(page, 'Session sounds')).toHaveAttribute('aria-pressed', 'false');
 });

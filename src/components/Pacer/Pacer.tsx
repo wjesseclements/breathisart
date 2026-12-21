@@ -102,7 +102,7 @@ export function Pacer({ picker, pattern, session, roomLightRef, showTitle = true
   const { toggle } = session;
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open], [role=dialog]')) return;
       if (e.code !== 'Space') return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, input, select, textarea, [role="button"], [role="dialog"]'))

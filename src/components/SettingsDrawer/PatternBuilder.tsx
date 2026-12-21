@@ -1,152 +1,372 @@
-import { useState } from 'react';
-import type { BreathPattern, Phase } from '../../engine/patterns';
 import {
-  MAX_NAME_LENGTH,
+  useImperativeHandle,
+  useState,
+  useRef,
+  useEffect,
+  type MutableRefObject,
+  useLayoutEffect,
+} from 'react';
+import {
+  BUILT_IN_PATTERNS,
   describePhases,
   newPatternId,
   validatePhases,
 } from '../../engine/patterns';
 import { useSettings } from '../../store/useSettings';
-import { focusRing, pillButton } from '../ui';
+import type { Phase, BreathPattern } from '../../engine/patterns';
 import { MiniPreview } from './MiniPreview';
 import { PhaseRow } from './PhaseRow';
-
-const DEFAULT_PHASES: Phase[] = [
-  { kind: 'inhale', seconds: 4 },
-  { kind: 'exhale', seconds: 6 },
-];
-
-interface PatternBuilderProps {
-  /** Existing pattern to edit, or null to create a new one. */
-  initial: BreathPattern | null;
-  onBack: () => void;
-  onDone: () => void;
+import './builder.css';
+const kinds: Phase['kind'][] = ['inhale', 'hold', 'exhale', 'hold'];
+const labels = ['Inhale', 'Hold in', 'Exhale', 'Hold out'];
+const standard = [4, 0, 6, 0];
+const form = (values: number[]): Phase[] =>
+  values.map((seconds, i) => ({ kind: kinds[i], seconds })).filter((p) => p.seconds > 0);
+function unpack(phases: Phase[]) {
+  const vals = [0, 0, 0, 0];
+  let cursor = 0;
+  for (const p of phases) {
+    const i = kinds.indexOf(p.kind, cursor);
+    if (i < 0) return null;
+    vals[i] = p.seconds;
+    cursor = i + 1;
+  }
+  return vals[0] && vals[2] ? vals : null;
 }
-
-export function PatternBuilder({ initial, onBack, onDone }: PatternBuilderProps) {
-  const saveCustomPattern = useSettings((s) => s.saveCustomPattern);
-  const deleteCustomPattern = useSettings((s) => s.deleteCustomPattern);
-  const selectPattern = useSettings((s) => s.selectPattern);
-
-  const [name, setName] = useState(initial?.name ?? '');
-  const [phases, setPhases] = useState<Phase[]>(initial?.phases ?? DEFAULT_PHASES);
-
-  // Validation is the same tested code path the engine enforces (slice 2).
-  const errors = validatePhases(phases);
-  if (name.trim() === '') errors.unshift('Give your pattern a name.');
-  // `maxLength` stops typing at the cap; this catches a name saved before it.
-  else if (name.trim().length > MAX_NAME_LENGTH)
-    errors.unshift(`Keep the name to ${MAX_NAME_LENGTH} characters or fewer.`);
-
-  const updatePhase = (index: number, patch: Partial<Phase>) =>
-    setPhases(phases.map((p, i) => (i === index ? { ...p, ...patch } : p)));
-  const movePhase = (index: number, direction: -1 | 1) => {
-    const next = [...phases];
-    const [moved] = next.splice(index, 1);
-    next.splice(index + direction, 0, moved);
-    setPhases(next);
-  };
-  const removePhase = (index: number) => setPhases(phases.filter((_, i) => i !== index));
-  const addPhase = () => setPhases([...phases, { kind: 'inhale', seconds: 4 }]);
-
-  const handleSave = () => {
-    const pattern: BreathPattern = {
-      id: initial?.id ?? newPatternId(),
-      name: name.trim(),
-      tagline: describePhases(phases),
-      phases,
-      builtIn: false,
-    };
-    saveCustomPattern(pattern);
-    selectPattern(pattern.id);
-    onDone();
-  };
-
-  const handleDelete = () => {
-    if (initial) deleteCustomPattern(initial.id);
-    onDone();
-  };
-
-  return (
-    <div className="flex flex-col gap-5">
+function Step({
+  i,
+  value,
+  set,
+  active,
+  pick,
+}: {
+  i: number;
+  value: number;
+  set: (v: number) => void;
+  active: boolean;
+  pick: (v: number) => void;
+}) {
+  const min = i % 2 ? 0 : 0.5;
+  const ref = useRef(value),
+    timer = useRef(0),
+    repeat = useRef(false);
+  useLayoutEffect(() => {
+    ref.current = value;
+  }, [value]);
+  function stop() {
+    clearTimeout(timer.current);
+  }
+  useEffect(() => stop, []);
+  const change = (v: number) => set(Math.max(min, Math.min(60, v)));
+  function button(d: number) {
+    return (
       <button
-        type="button"
-        onClick={onBack}
-        className={`self-start text-sm text-ink-muted transition-colors hover:text-ink-max ${focusRing}`}
+        aria-label={(d < 0 ? 'Shorten ' : 'Lengthen ') + labels[i]}
+        disabled={d < 0 ? value <= min : value >= 60}
+        onPointerDown={(e) => {
+          if (e.button) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          repeat.current = false;
+          function tick() {
+            repeat.current = true;
+            change(ref.current + d);
+            if (ref.current + d > min && ref.current + d < 60)
+              timer.current = setTimeout(tick, 130);
+          }
+          timer.current = setTimeout(tick, 450);
+        }}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onLostPointerCapture={stop}
+        onClick={(e) => {
+          if (!repeat.current || !e.detail) change(value + d);
+          repeat.current = false;
+        }}
       >
-        ‹ All settings
+        {d < 0 ? '−' : '+'}
       </button>
-
-      <label className="flex flex-col gap-1 text-sm text-ink">
-        {/* So a field that stops at the cap reads as a limit, not a broken
-            keyboard. `aria-hidden` keeps "12/24" out of the field's label. */}
-        <span className="flex items-baseline justify-between">
-          Name
-          <span aria-hidden="true" className="text-xs tabular-nums text-ink-faint">
-            {name.length}/{MAX_NAME_LENGTH}
-          </span>
-        </span>
+    );
+  }
+  return (
+    <div
+      onFocus={() => pick(i)}
+      onPointerDown={() => pick(i)}
+      className={'step k' + i + (active ? ' marked' : '') + (value ? '' : ' off')}
+    >
+      <span>{labels[i]}</span>
+      {button(-0.5)}
+      <label>
         <input
-          type="text"
-          value={name}
-          maxLength={MAX_NAME_LENGTH}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Evening wind-down"
-          // TODO(slice 20): light/dark pair has no exact token — border-slate-400 / border-night-mist (--line is slate-300)
-          // TODO(slice 20): light/dark pair has no exact token — placeholder:text-slate-400 / placeholder:text-slate-600
-          className={`rounded-md border border-slate-400 dark:border-night-mist bg-surface-sunken px-3 py-2 text-sm text-ink-strong placeholder:text-slate-400 dark:placeholder:text-slate-600 ${focusRing}`}
+          type="number"
+          inputMode="decimal"
+          min={min}
+          max={60}
+          step=".5"
+          aria-label={labels[i] + ' seconds'}
+          key={value}
+          defaultValue={value || ''}
+          placeholder="Off"
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+          onBlur={(e) => {
+            const n = e.target.valueAsNumber;
+            const v = Number.isFinite(n) ? Math.max(min, Math.min(60, n)) : value;
+            e.target.value = String(v || '');
+            change(v);
+          }}
         />
+        {value > 0 && <small>s</small>}
       </label>
-
-      <MiniPreview phases={phases} />
-
-      <ul className="flex flex-col gap-2">
-        {phases.map((phase, i) => (
-          <PhaseRow
-            key={i}
-            phase={phase}
-            index={i}
-            count={phases.length}
-            onChange={(patch) => updatePhase(i, patch)}
-            onMove={(dir) => movePhase(i, dir)}
-            onRemove={() => removePhase(i)}
-          />
-        ))}
-      </ul>
-      <button type="button" onClick={addPhase} className={`${pillButton} self-start`}>
-        + Add phase
-      </button>
-
-      {errors.length > 0 && (
-        /* A light/dark pair, like the counterpoint amber on the research page.
-           `text-rose-300` alone measured 1.89:1 on the light drawer at 14px —
-           the one piece of text on the screen whose entire job is to be read
-           was the least readable thing on it. 300 stays for dark (9.4:1). */
-        <ul className="flex flex-col gap-1 text-sm text-rose-700 dark:text-rose-300" role="alert">
-          {errors.map((error) => (
-            <li key={error}>{error}</li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-2 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={errors.length > 0}
-          className={`${pillButton} disabled:opacity-40`}
-        >
-          Save
-        </button>
-        {initial && (
+      {button(0.5)}
+    </div>
+  );
+}
+export function PatternBuilder({
+  initial,
+  onDone,
+  exitBuilder,
+}: {
+  initial: BreathPattern | null;
+  onDone: () => void;
+  exitBuilder: MutableRefObject<null | (() => void)>;
+}) {
+  const s = useSettings();
+  const [name, rename] = useState(initial?.name || ''),
+    [phases, update] = useState(initial?.phases || form(standard)),
+    [advanced, advancedSet] = useState(!unpack(phases)),
+    [sel, pick] = useState(0);
+  const [full, tryIt] = useState(false),
+    [paused, pause] = useState(false),
+    [sound, listen] = useState(false),
+    [confirm, ask] = useState(''),
+    [error, warn] = useState(false);
+  const [original] = useState(() => JSON.stringify(phases)),
+    dirty = original !== JSON.stringify(phases) || name !== (initial?.name || '');
+  const simple = unpack(phases),
+    basic = advanced ? null : simple;
+  const errors = validatePhases(phases),
+    valid = !errors.length,
+    total = phases.reduce((a, p) => a + p.seconds, 0);
+  const input = useRef<HTMLInputElement>(null),
+    picker = useRef<HTMLDialogElement>(null);
+  const back = () => {
+    tryIt(false);
+    listen(false);
+  };
+  useImperativeHandle(exitBuilder, () => () => {
+    if (confirm) ask('');
+    else if (full) back();
+    else if (dirty) ask('Discard');
+    else onDone();
+  });
+  useLayoutEffect(() => {
+    document.querySelector('.prefs')?.scrollTo(0, 0);
+    if (full)
+      document.querySelector<HTMLButtonElement>('.builder .return')?.focus({ preventScroll: true });
+    else if (confirm) document.querySelector<HTMLButtonElement>('.question button')?.focus();
+  }, [full, confirm]);
+  function load(id: string) {
+    const p = BUILT_IN_PATTERNS.find((v) => v.id === id);
+    if (!p) return;
+    update(p.phases.map((v) => ({ ...v })));
+    advancedSet(!unpack(p.phases));
+    pick(0);
+  }
+  function save() {
+    if (!name.trim()) {
+      warn(true);
+      input.current?.focus();
+      return;
+    }
+    const id = initial?.id || newPatternId();
+    s.saveCustomPattern({
+      name: name.trim(),
+      phases,
+      id,
+      tagline: describePhases(phases),
+      builtIn: false,
+    });
+    s.selectPattern(id);
+    onDone();
+  }
+  const step = (i: number) =>
+    simple && (
+      <Step
+        active={sel === i}
+        pick={pick}
+        key={i}
+        i={i}
+        value={simple[i]}
+        set={(v) => {
+          if (v !== simple[i]) update(form(simple.map((x, j) => (j === i ? v : x))));
+        }}
+      />
+    );
+  return (
+    <div className={'builder ' + (full ? 'trying' : '')}>
+      {confirm && (
+        <div className="question">
+          <h3>{confirm === 'Delete' ? 'Delete this pattern?' : 'Discard your changes?'}</h3>
+          <button onClick={() => ask('')}>Keep editing</button>
           <button
-            type="button"
-            onClick={handleDelete}
-            className={`${pillButton} hover:border-rose-400`}
+            onClick={() => {
+              if (confirm === 'Delete' && initial) s.deleteCustomPattern(initial.id);
+              onDone();
+            }}
           >
-            Delete
+            {confirm}
+          </button>
+        </div>
+      )}
+      <div hidden={!!confirm}>
+        <div hidden={full}>
+          <div className="source">
+            <button
+              className="template-trigger"
+              aria-haspopup="dialog"
+              onClick={() => picker.current?.showModal()}
+            >
+              Start from{' '}
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+            <dialog
+              className="panel templates"
+              aria-label="Start from"
+              ref={picker}
+              onClick={(e) => {
+                if (e.target === picker.current) picker.current?.close();
+              }}
+            >
+              <div>
+                <header>
+                  Start from
+                  <button aria-label="Close patterns" onClick={() => picker.current?.close()}>
+                    ×
+                  </button>
+                </header>
+                {BUILT_IN_PATTERNS.map((p) => (
+                  <button
+                    key={p.id}
+                    className="option"
+                    onClick={() => {
+                      picker.current?.close();
+                      load(p.id);
+                    }}
+                  >
+                    <span>
+                      {p.name}
+                      <small>{describePhases(p.phases)}</small>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </div>
+            </dialog>
+            <span>{valid ? (60 / total).toFixed(1).replace(/\.0$/, '') + ' cycles/min' : ''}</span>
+          </div>
+        </div>
+        {valid ? (
+          <MiniPreview
+            key={full ? 'full' : 'mini'}
+            phases={phases}
+            full={full}
+            selected={sel}
+            pick={pick}
+            simple={basic}
+            paused={paused || !!confirm}
+            setPaused={pause}
+            sound={sound && !confirm}
+            setSound={listen}
+          />
+        ) : (
+          <p role="alert">{errors[0]}</p>
+        )}
+        {full && (
+          <button className="return" onClick={back}>
+            Return to editor
           </button>
         )}
+        <div hidden={full}>
+          {basic ? (
+            <div className="simple">{labels.map((_, i) => step(i))}</div>
+          ) : (
+            <>
+              {phases.map((p, i) => (
+                <div className={'adv ' + (sel === i ? 'chosen' : '')} key={i}>
+                  <PhaseRow
+                    phase={p}
+                    index={i}
+                    count={phases.length}
+                    onChange={(patch) => {
+                      pick(i);
+                      update(
+                        phases.map((a, j) =>
+                          i === j
+                            ? { ...a, ...patch, ...(patch.kind ? { label: undefined } : {}) }
+                            : a,
+                        ),
+                      );
+                    }}
+                    onRemove={() => {
+                      pick(0);
+                      update(phases.filter((_, j) => j !== i));
+                    }}
+                    onMove={(dir) => {
+                      const t = phases.slice();
+                      t.splice(i + dir, 0, ...t.splice(i, 1));
+                      pick(i + dir);
+                      update(t);
+                    }}
+                  />
+                </div>
+              ))}
+              <button onClick={() => update([...phases, { kind: 'hold', seconds: 2 }])}>
+                ＋ Add phase
+              </button>
+            </>
+          )}
+          <button
+            className="advanced"
+            disabled={advanced && !simple}
+            onClick={() => advancedSet(!advanced)}
+          >
+            {advanced ? (simple ? 'Simple controls' : 'Custom sequence') : 'Advanced sequence'}{' '}
+            {advanced ? '' : '›'}
+          </button>
+          <label className="naming">
+            Pattern name
+            <input
+              ref={input}
+              value={name}
+              maxLength={24}
+              placeholder="e.g. Evening wind-down"
+              onChange={(e) => {
+                rename(e.target.value);
+                warn(false);
+              }}
+            />
+          </label>
+          {error && <p role="alert">Choose a name to save this pattern.</p>}
+          {initial && <button onClick={() => ask('Delete')}>Delete pattern</button>}
+          <div className="actions">
+            <button
+              disabled={!valid}
+              onClick={() => {
+                pause(false);
+                tryIt(true);
+              }}
+            >
+              Try pattern
+            </button>
+            <button disabled={!valid} onClick={save}>
+              {initial ? 'Save changes' : 'Save pattern'}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

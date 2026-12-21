@@ -26,6 +26,7 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
   // Keep Tab cycling inside the dialog (aria-modal hides the background
   // from screen readers but not from the keyboard).
   const trapFocus = (e: KeyboardEvent<HTMLElement>) => {
+    if (asideRef.current?.querySelector('dialog[open]')) return;
     if (e.key !== 'Tab' || !asideRef.current) return;
     const focusable = Array.from(asideRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
       (el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0,

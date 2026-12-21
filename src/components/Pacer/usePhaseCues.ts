@@ -7,7 +7,11 @@ import type { BreathSession } from './useBreathSession';
 
 // Haptics announce each boundary once. Sound can rejoin a phase on resume
 // or unmute, using the same normalized progress as the orb.
-export function usePhaseCues({ onFrame }: BreathSession, phases: readonly Phase[]) {
+export function usePhaseCues(
+  { onFrame }: BreathSession,
+  phases: readonly Phase[],
+  preview?: boolean,
+) {
   useEffect(() => {
     const ranges = phaseLevelRanges(phases);
     const progressMaps = phaseProgressMaps(phases);
@@ -29,11 +33,12 @@ export function usePhaseCues({ onFrame }: BreathSession, phases: readonly Phase[
       }
       if (!active) stopAudio();
       active = true;
-      const { audioCues, volume, haptics } = useSettings.getState();
+      const { audioCues: enabled, volume, haptics } = useSettings.getState();
+      const audioCues = preview ?? enabled;
       const id = cycles + ':' + phaseIndex;
       if (pulse !== id) {
         pulse = id;
-        if (haptics && 'vibrate' in navigator) navigator.vibrate(20);
+        if (preview === undefined && haptics && 'vibrate' in navigator) navigator.vibrate(20);
       }
       if (!audioCues || volume === 0) {
         if (played) stopAudio();
@@ -54,5 +59,5 @@ export function usePhaseCues({ onFrame }: BreathSession, phases: readonly Phase[
       unsubscribe();
       stopAudio();
     };
-  }, [onFrame, phases]);
+  }, [onFrame, phases, preview]);
 }

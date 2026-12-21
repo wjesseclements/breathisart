@@ -49,6 +49,11 @@ export default function Home() {
 
   const [drawer, setDrawer] = useState<DrawerView>(null);
 
+  const exitBuilder = useRef<null | (() => void)>(null);
+  const dismissDrawer = () => {
+    if (exitBuilder.current) exitBuilder.current();
+    else setDrawer(null);
+  };
   const drawerOpen = drawer !== null;
   const controls = useIdleControls(pattern, choose, idle && !drawerOpen, (edit) =>
     setDrawer({ kind: 'builder', pattern: edit }),
@@ -80,7 +85,7 @@ export default function Home() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
       if (e.key !== 'Escape') return;
-      if (drawerOpen) setDrawer(null);
+      if (drawerOpen) dismissDrawer();
       else if (status === 'closing')
         stop(); // second press skips the close
       else if (!idle) endSession();
@@ -176,7 +181,7 @@ export default function Home() {
       {controls.panel}
       <SettingsDrawer
         open={drawerOpen}
-        onClose={() => setDrawer(null)}
+        onClose={dismissDrawer}
         title={
           drawer?.kind === 'builder'
             ? drawer.pattern
@@ -197,7 +202,7 @@ export default function Home() {
           <PatternBuilder
             key={drawer.pattern?.id ?? 'new'}
             initial={drawer.pattern}
-            onBack={() => setDrawer({ kind: 'menu' })}
+            exitBuilder={exitBuilder}
             onDone={() => setDrawer(null)}
           />
         )}
