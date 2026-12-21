@@ -186,13 +186,12 @@ export default function Home() {
         }
       >
         {drawer?.kind === 'menu' && (
-          <div className="flex flex-col gap-8">
-            <PreferencesSection />
+          <PreferencesSection>
             <CustomPatternsSection
               onNew={() => setDrawer({ kind: 'builder', pattern: null })}
               onEdit={(p) => setDrawer({ kind: 'builder', pattern: p })}
             />
-          </div>
+          </PreferencesSection>
         )}
         {drawer?.kind === 'builder' && (
           <PatternBuilder

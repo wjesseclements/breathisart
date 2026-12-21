@@ -11,11 +11,15 @@ interface SettingsDrawerProps {
   children: ReactNode;
 }
 
-const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+import './settings.css';
+const FOCUSABLE =
+  'button, summary, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** Slide-in settings panel. Framer Motion is UI chrome only — never breath timing. */
 export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawerProps) {
   // Honors the in-app motion override as well as the OS setting.
+
+  const down = useRef(0);
   const reducedMotion = usePrefersReducedMotion();
   const asideRef = useRef<HTMLElement>(null);
 
@@ -24,7 +28,7 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
   const trapFocus = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Tab' || !asideRef.current) return;
     const focusable = Array.from(asideRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => !el.hasAttribute('disabled'),
+      (el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0,
     );
     if (focusable.length === 0) return;
     const first = focusable[0];
@@ -64,7 +68,8 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
   // "close" as the first thing in a panel the user just chose to open.
   useEffect(() => {
     if (open) asideRef.current?.focus();
-  }, [open]);
+    if (open) asideRef.current?.querySelector('.prefs')?.scrollTo(0, 0);
+  }, [open, title]);
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
@@ -72,7 +77,7 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
         {open && (
           <>
             <motion.div
-              className="fixed inset-0 z-40 bg-black/50"
+              className="settings-veil"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -85,13 +90,19 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
               aria-label={title}
               onKeyDown={trapFocus}
               tabIndex={-1}
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-sm overflow-y-auto overscroll-contain bg-surface-raised p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] focus:outline-none"
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
+              className={'settings-panel' + (reducedMotion ? ' still' : '')}
+              initial={{ opacity: 0, y: reducedMotion ? 0 : 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: reducedMotion ? 0 : 28 }}
               transition={{ type: 'tween', duration: 0.3, ease: 'easeOut' }}
             >
-              <div className="mb-6 flex items-center justify-between">
+              <div
+                className="phead"
+                onTouchStart={(e) => (down.current = e.touches[0].clientY)}
+                onTouchEnd={(e) => {
+                  if (e.changedTouches[0].clientY - down.current > 60) onClose();
+                }}
+              >
                 <h2 className="font-display text-lg font-light text-ink-display">{title}</h2>
                 <button
                   type="button"
@@ -102,7 +113,7 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
                   ✕
                 </button>
               </div>
-              {children}
+              <div className="prefs">{children}</div>
             </motion.aside>
           </>
         )}

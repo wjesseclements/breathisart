@@ -53,15 +53,16 @@ test('custom minutes, drawer focus and restoration', async ({ page }) => {
   await expect(dialog).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
-  await dialog.getByRole('button', { name: 'Custom', exact: true }).click();
+  await button(page, 'Close settings').click();
+  await expect(opener).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await button(page, 'Open-ended').click();
   const minutes = page.getByRole('spinbutton', { name: 'Minutes' });
   await minutes.fill('');
   await minutes.pressSequentially('30');
   await minutes.press('Enter');
-  await button(page, 'Close settings').click();
-  await expect(opener).toBeFocused();
   await page.reload();
-  await opener.click();
+  await button(page, '30 min').click();
   await expect(minutes).toHaveValue('30');
 });
 test('legacy storage keeps valid patterns and recovers selection', async ({ page }) => {
@@ -240,19 +241,30 @@ test('Tidal Opal renders and suspends sound on pause and mute', async ({ page })
 test('soundscape preferences survive reload', async ({ page }) => {
   await page.goto('/');
   await button(page, 'Open settings').click();
-  await page.getByRole('combobox', { name: 'Soundscape' }).selectOption('Air');
+  await button(page, 'Air').click();
+  await button(page, 'Stop preview').click();
+  await expect(page.getByRole('switch', { name: 'Session sounds' })).not.toBeChecked();
   await page.getByLabel('Resonance on holds').uncheck();
   await page.getByLabel('Breath tone').press('Home');
   await page.reload();
   await button(page, 'Open settings').click();
-  await expect(page.getByRole('combobox', { name: 'Soundscape' })).toHaveValue('Air');
+  await expect(button(page, 'Air')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Resonance on holds')).not.toBeChecked();
   await expect(page.getByLabel('Breath tone')).toHaveValue('0');
 });
 test('dim mode and duration survive reload, pattern menu restores focus', async ({ page }) => {
   await page.goto('/');
   await button(page, 'Open settings').click();
+  await page.getByRole('button', { name: /^Appearance/ }).click();
+  const panel = page.getByRole('dialog');
+  const normal = await panel.evaluate((el) => getComputedStyle(el).color);
   await page.getByLabel('Dim in dark mode').check();
+  await expect(panel).not.toHaveCSS('color', normal);
+  await button(page, 'Light').click();
+  await expect(page.getByLabel('Dim in dark mode')).toBeHidden();
+  await expect(page.locator('.scene canvas').first()).toHaveCSS('filter', 'none');
+  await button(page, 'Dark').click();
+  await expect(page.getByLabel('Dim in dark mode')).toBeChecked();
   await button(page, 'Close settings').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await button(page, 'Open-ended').click();
@@ -269,4 +281,19 @@ test('dim mode and duration survive reload, pattern menu restores focus', async 
   await pattern.click();
   await page.getByRole('button', { name: /^Extended Exhale/ }).click();
   await expect(button(page, 'Extended Exhale')).toBeVisible();
+});
+test('settings accordion exposes pattern management and persists countdown', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Open settings').click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('button', { name: /^Breathing/ }).click();
+  await expect(button(page, 'Shore')).toBeHidden();
+  await button(page, '5 sec').click();
+  await panel.getByRole('button', { name: /Manage patterns/ }).click();
+  await button(page, 'New pattern').click();
+  await expect(page.getByPlaceholder('e.g. Evening wind-down')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await button(page, 'Open settings').click();
+  await expect(panel.getByRole('button', { name: /Breathing.*5 sec/ })).toBeVisible();
 });

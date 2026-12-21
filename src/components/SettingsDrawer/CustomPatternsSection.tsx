@@ -41,7 +41,7 @@ export function CustomPatternsSection({ onNew, onEdit }: CustomPatternsSectionPr
     <section className="flex flex-col gap-4">
       <h3 className="text-sm uppercase tracking-widest text-ink-faint">Custom patterns</h3>
       {customPatterns.length === 0 ? (
-        <p className="text-sm text-ink-faint">Nothing saved yet — build your own breath.</p>
+        <p className="text-sm text-ink-faint">No saved patterns yet.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {customPatterns.map((pattern) => (

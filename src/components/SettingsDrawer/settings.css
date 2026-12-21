@@ -1,0 +1,322 @@
+.settings-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: linear-gradient(transparent, #050b1c88);
+}
+.settings-panel {
+  --panel: #f5f7f9;
+  --a: #175f71;
+  --fg: #1b3145;
+  --sub: #445d70;
+  --setting-line: #33577d26;
+  --tint: #38719710;
+  --gap: 26px;
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: min(88dvh, 840px);
+  border-radius: 30px;
+  color: var(--fg);
+  box-shadow: 0 30px 110px #02081844;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.4;
+  border: 1px solid var(--setting-line);
+}
+.dark .settings-panel {
+  --panel: #101c30;
+  --fg: #e2eef9;
+  --sub: #abbacf;
+  --a: #9be3e2;
+  --setting-line: #cbeaff24;
+  --tint: #b2deff0e;
+}
+.dark.dim .settings-panel {
+  --fg: #b2bed1;
+  --sub: #93a4ba;
+  --a: #77b3b8;
+  --panel: #080f20;
+}
+.settings-panel {
+  top: auto;
+  bottom: 5dvh;
+  width: min(464px, 96vw);
+  background: linear-gradient(160deg, #54bdbd15, transparent), var(--panel);
+}
+.settings-panel button,
+.settings-panel summary,
+.settings-panel select,
+.settings-panel input {
+  cursor: pointer;
+}
+.settings-panel summary,
+.settings-panel button,
+.slider input {
+  min-height: 44px;
+}
+.settings-panel :focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: -2px;
+}
+.phead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 9px;
+  padding: 17px 13px 12px var(--gap);
+  touch-action: none;
+}
+.phead h2 {
+  order: -1;
+  font: normal 29px Georgia;
+  color: inherit;
+  margin-right: auto;
+}
+.phead > button {
+  font-size: 16px;
+  color: var(--sub);
+}
+.prefs {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--gap) max(12px, env(safe-area-inset-bottom));
+  scrollbar-width: thin;
+  scrollbar-color: var(--setting-line) transparent;
+}
+.prow,
+.pool,
+.pfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  min-height: 50px;
+}
+.prow span,
+.slider small,
+.note,
+.pool small,
+.pfoot {
+  color: var(--sub);
+  font-size: 13px;
+}
+.note {
+  padding: 2px 0 9px;
+}
+.prow input[type='checkbox'] {
+  appearance: none;
+  min-height: 0;
+  width: 42px;
+  height: 25px;
+  border-radius: 30px;
+  background: var(--setting-line);
+  flex: none;
+  box-shadow: inset 0 0 0 1px var(--setting-line);
+}
+.prow input[type='checkbox']:before {
+  display: block;
+  content: '';
+  margin: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 100%;
+  background: var(--sub);
+  box-shadow: 0 1px 5px #08151e22;
+}
+.prow input:checked {
+  background: var(--a);
+}
+.prow input:checked:before {
+  transform: translateX(17px);
+  background: var(--panel);
+}
+.settings-panel:not(.still) .prow input:before,
+.settings-panel:not(.still) .pchoices button {
+  transition: all 0.22s ease;
+}
+.listen {
+  color: var(--a);
+  font-size: 14px;
+}
+.pchoices {
+  display: flex;
+  align-items: stretch;
+  border-radius: 18px;
+  padding: 3px;
+  background: var(--tint);
+  margin: 0 0 7px;
+  gap: 3px;
+}
+.pchoices button {
+  flex: 1;
+  border-radius: 15px;
+  color: var(--sub);
+  font-size: 14px;
+}
+.pchoices button[aria-pressed='true'] {
+  color: var(--a);
+  background: var(--setting-line);
+  box-shadow: inset 0 0 0 1px var(--setting-line);
+}
+.settings-panel .sound {
+  background: none;
+  padding: 0;
+  gap: 9px;
+}
+.settings-panel .sound button {
+  padding: 12px 0 9px;
+  background: var(--tint);
+  border: 1px solid var(--setting-line);
+}
+.settings-panel .sound button[aria-pressed='true'] {
+  border-color: var(--a);
+  background: linear-gradient(#83efea25, #96cefc0d);
+}
+.settings-panel .sound svg {
+  display: block;
+  margin: 0 auto 7px;
+}
+.slider small {
+  width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.slider input {
+  appearance: none;
+  width: 46%;
+  min-width: 0;
+  margin-left: auto;
+  background: linear-gradient(to right, var(--a) var(--pct), var(--setting-line) var(--pct))
+    center/100% 3px no-repeat;
+}
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--a);
+  box-shadow: 0 0 12px #8cdeff44;
+}
+.pfoot a,
+.pfoot summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  justify-content: end;
+  white-space: nowrap;
+}
+.pfoot p {
+  max-width: 230px;
+  padding-bottom: 14px;
+}
+.settings-panel .prefgroup:not(.opened) .groupbody {
+  display: none;
+}
+.settings-panel .prefgroup {
+  background: var(--tint);
+  padding: 0 16px;
+  margin-bottom: 10px;
+  border-radius: 20px;
+  border: 1px solid var(--setting-line);
+}
+.settings-panel .pool {
+  display: flex;
+  min-height: 78px;
+  text-align: left;
+  font-size: 17px;
+}
+.pool svg {
+  width: 23px;
+  color: var(--a);
+  margin-right: 4px;
+}
+.pool b {
+  margin-left: auto;
+  color: var(--a);
+  font: 22px Georgia;
+}
+.pool small {
+  display: block;
+  margin-top: 3px;
+}
+.settings-panel .groupbody {
+  border-top: 1px solid var(--setting-line);
+  padding: 12px 0;
+}
+.settings-panel .pfoot {
+  border: 0;
+  padding: 0 8px;
+}
+@media (min-width: 901px) {
+  .settings-panel {
+    left: 39vw;
+    bottom: 0;
+    top: 0;
+  }
+}
+@media (max-width: 600px), (max-height: 540px) {
+  .settings-panel {
+    width: min(100%, 510px);
+    top: auto;
+    bottom: 0;
+    right: 0;
+    max-height: 91dvh;
+    border-radius: 27px 27px 0 0;
+    --gap: 21px;
+  }
+  .phead:before {
+    content: '';
+    position: absolute;
+    top: 9px;
+    left: calc(50% - 19px);
+    width: 38px;
+    height: 4px;
+    background: var(--setting-line);
+    border-radius: 99px;
+  }
+  .phead {
+    padding-top: 20px;
+    padding-bottom: 9px;
+  }
+}
+@media (max-width: 370px) {
+  .settings-panel {
+    --gap: 14px;
+    font-size: 14px;
+  }
+  .slider input {
+    width: 38%;
+  }
+  .phead h2 {
+    font-size: 24px;
+  }
+  .phead {
+    gap: 4px;
+  }
+  .pchoices button {
+    font-size: 13px;
+  }
+  .settings-panel .prefgroup {
+    padding: 0 10px;
+  }
+}
+@media (min-width: 1100px) {
+  .settings-panel {
+    left: auto;
+    right: 3vw;
+    width: min(40vw, 440px);
+  }
+}
+@media (min-width: 1000px) and (max-width: 1260px) {
+  #root:has(.settings-panel) .scene .hero {
+    transform: translateX(-13vw);
+  }
+}
