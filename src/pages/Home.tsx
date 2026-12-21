@@ -173,7 +173,9 @@ export default function Home() {
                 onDismiss={clearShared}
               />
             )}
-            <Link to="/research">The science of slow breathing</Link>
+            <Link to="/research" state={{ search: window.location.search, patternId: pattern.id }}>
+              The science of slow breathing
+            </Link>
             <p>Go gently. Stop if you feel lightheaded.</p>
           </footer>
         )}
@@ -191,7 +193,7 @@ export default function Home() {
         }
       >
         {drawer?.kind === 'menu' && (
-          <PreferencesSection>
+          <PreferencesSection patternId={pattern.id}>
             <CustomPatternsSection
               onNew={() => setDrawer({ kind: 'builder', pattern: null })}
               onEdit={(p) => setDrawer({ kind: 'builder', pattern: p })}

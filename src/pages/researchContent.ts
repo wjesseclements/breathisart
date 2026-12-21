@@ -1,153 +1,103 @@
-/**
- * Research page content. Claims must match PRD.md §6 exactly — including
- * the null-result coherent-breathing trial and the safety block. Do not
- * strengthen claims, add uncited benefits, or imply treatment of any
- * condition (CLAUDE.md content rules).
- */
-
-export interface StudyCard {
-  /**
-   * Optional eyebrow. Used only to lift the verbatim "The honest counterpoint"
-   * prefix out of the claim so the card can be visually distinguished — the
-   * page's integrity rests on that third card, and it used to render
-   * identically to the two supporting results. Re-typesetting, not rewording.
-   */
-  kicker?: string;
-  claim: string;
-  whatTheyDid: string;
-  whatTheyFound: string;
-  citation: { label: string; url: string };
-}
-
-export const STUDY_CARDS: StudyCard[] = [
+// Keep the evidence scope and qualifications in sync with PRD §6.
+export const sources = {
+  stress: ['Fincham et al. · 2023 review', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9828383/'],
+  pace: ['Fincham et al. · 2023 trial', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10719279/'],
+  mood: ['Balban et al. · 2023 trial', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9873947/'],
+  ratio: ['Exhale duration · 2023 trial', 'https://pubmed.ncbi.nlm.nih.gov/36871835/'],
+  timing: ['4-7-8 · 2022 study', 'https://pubmed.ncbi.nlm.nih.gov/35822447/'],
+  heart: ['Heart rate and breathing · 2025', 'https://pubmed.ncbi.nlm.nih.gov/40328963/'],
+  variability: ['Laborde et al. · 2022 review', 'https://pubmed.ncbi.nlm.nih.gov/35623448/'],
+  gentle: [
+    'NHS · Gentle breathing',
+    'https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/',
+  ],
+  stop: ['NHS · When to stop', 'https://www.asph.nhs.uk/nervous-system-regulation'],
+  sleep: ['Breathing before bed · 2026 review', 'https://pubmed.ncbi.nlm.nih.gov/41886931/'],
+  box: ['Box breathing · 2026 review', 'https://pubmed.ncbi.nlm.nih.gov/42768274/'],
+  pilot: ['One-minute practices · 2026 pilot', 'https://pubmed.ncbi.nlm.nih.gov/42002307/'],
+  review: [
+    'Breathing exercises in healthy adults · 2026 review',
+    'https://pubmed.ncbi.nlm.nih.gov/43216945/',
+  ],
+  mechanisms: ['Zaccaro et al. · 2018 review', 'https://doi.org/10.3389/fnhum.2018.00353'],
+  adult: ['Morgan et al. · 2025 review', 'https://pubmed.ncbi.nlm.nih.gov/39150318/'],
+} as const;
+export type Source = keyof typeof sources;
+type Note = { title: string; copy: string; evidence: string; refs: Source[] };
+export const notes: Record<string, Note> = {
+  box: {
+    title: 'Four equal parts',
+    copy: 'Breathe in, pause, breathe out and pause again. Lamptide gives each part four seconds.',
+    evidence:
+      'Trials have used different groups, timings and measures of stress. Some results are encouraging, but the evidence for box breathing specifically is limited. No particular count has emerged as best.',
+    refs: ['box', 'pilot'],
+  },
+  '478': {
+    title: 'A pause after the inhale',
+    copy: 'A seven-second hold separates a four-second inhale from an eight-second exhale.',
+    evidence:
+      'One study of 4-7-8 in young adults measured immediate changes in heart rate variability and blood pressure. It did not measure how quickly people fell asleep. A broader review of slow breathing before bed found more consistent benefits in sleep diaries and questionnaires than in objective sleep measurements.',
+    refs: ['timing', 'sleep'],
+  },
+  coherent: {
+    title: 'An even rhythm',
+    copy: 'Breathe in and out for 5½ seconds each, without pauses. That works out to about 5½ breaths a minute.',
+    evidence:
+      'A trial compared this pace with 12 breaths a minute. Both groups reported less stress after four weeks. The researchers found no clear advantage for the slower pace.',
+    refs: ['pace'],
+  },
+  calm: {
+    title: 'More time breathing out',
+    copy: 'A four-second inhale flows into a six-second exhale, with no pause in between.',
+    evidence:
+      'A 12-week trial in 100 healthy adults compared longer exhales with equal inhale and exhale times. The difference in stress between groups was small and statistically inconclusive. The study does not establish an ideal ratio.',
+    refs: ['ratio'],
+  },
+  sigh: {
+    title: 'Two inhales, one exhale',
+    copy: 'A shorter second inhale follows the first. A long exhale completes the cycle.',
+    evidence:
+      'In a month-long trial, participants assigned to five minutes of daily cyclic sighing reported greater improvements in positive mood than those assigned to meditation. Even a shorter pilot tested a minute of repeated practice. Neither tells us what one sigh can do.',
+    refs: ['mood', 'pilot'],
+  },
+};
+export const findings: { title: string; copy: string; refs: Source[] }[] = [
   {
-    claim: 'Breathwork reduces self-reported stress, anxiety, and depressive symptoms.',
-    whatTheyDid:
-      'A 2023 meta-analysis in Scientific Reports pooled 12 randomized controlled trials — 785 participants in total — comparing breathwork against non-breathwork controls.',
-    whatTheyFound:
-      'Small-to-medium effects favoring breathwork: stress g ≈ −0.35, anxiety g ≈ −0.32, depressive symptoms g ≈ −0.40. The authors state that most included studies were at moderate risk of bias, and urge against overhyping.',
-    citation: {
-      label: 'Fincham et al. 2023, Scientific Reports (meta-analysis)',
-      url: 'https://www.nature.com/articles/s41598-022-27247-y',
-    },
+    title: 'People reported less stress on average',
+    copy: 'A 2023 review pooled 12 randomized trials involving 785 adults for its stress analysis. On average, people practicing breathwork reported modestly less stress than comparison groups. Most trials had a moderate risk of bias. The analyses of anxiety and depressive symptoms drew on different sets of studies, 20 and 18 respectively.',
+    refs: ['stress'],
   },
   {
-    claim:
-      'Five minutes a day of structured breathing improved mood and lowered resting respiratory rate.',
-    whatTheyDid:
-      'A randomized controlled trial in Cell Reports Medicine assigned 108 participants to five minutes daily of cyclic sighing, box breathing, cyclic hyperventilation, or mindfulness meditation for one month. It is published as a brief report, and the four groups are small — between 21 and 33 people each.',
-    whatTheyFound:
-      'All groups improved. The controlled-breathing groups improved mood more than meditation, and exhale-emphasized cyclic sighing performed best — including a reduction in resting respiratory rate.',
-    citation: {
-      label: 'Balban et al. 2023, Cell Reports Medicine',
-      url: 'https://doi.org/10.1016/j.xcrm.2022.100895',
-    },
+    title: 'Slower breathing had no clear edge over faster pacing',
+    copy: 'Researchers randomly assigned 400 people to about 5½ or 12 breaths a minute for about ten minutes daily. After four weeks, stress scores improved in both groups. The difference between groups was not statistically significant. This trial compared two paced exercises, so it cannot tell us how either would compare with doing nothing.',
+    refs: ['pace'],
   },
   {
-    kicker: 'The honest counterpoint',
-    claim: 'In one well-controlled trial, slow breathing did not beat a faster-breathing placebo.',
-    whatTheyDid:
-      'A 2023 placebo-controlled randomized trial (400 participants) compared coherent breathing at ~5.5 breaths per minute against a 12 breaths-per-minute placebo protocol, about ten minutes a day for four weeks.',
-    whatTheyFound:
-      'Both groups improved, with no significant difference between them — and no difference in how credible participants found the exercise they were given. The authors concluded there was no measurable effect of coherent breathing over and above a well-designed placebo, and called for more robustly controlled trials.',
-    citation: {
-      label: 'Fincham et al. 2023, Scientific Reports (placebo-controlled RCT)',
-      url: 'https://www.nature.com/articles/s41598-023-49279-8',
-    },
-  },
-];
-
-export const MECHANISM_INTRO =
-  'A fair caveat up front: the mechanisms below are better established than some of the clinical claims built on top of them.';
-
-export interface MechanismNote {
-  text: string;
-  /**
-   * Absent on the third note by intent (PRD §6.2): it is framing, not a
-   * finding, and attaching a citation to it would misrepresent what a citation
-   * is for. The first two are empirical claims and now carry sources — this
-   * section used to assert physiology on nothing while the evidence section
-   * beside it was meticulous.
-   */
-  citation?: { label: string; url: string };
-}
-
-export const MECHANISMS: MechanismNote[] = [
-  {
-    text: 'Slow breathing (around 5–6 breaths per minute) increases heart-rate variability and engages the parasympathetic — "rest and digest" — system via vagal pathways. Long exhales in particular slow the heart rate, a rhythm called respiratory sinus arrhythmia.',
-    citation: {
-      label:
-        'Laborde et al. 2022, Neuroscience & Biobehavioral Reviews — systematic review and meta-analysis of 223 studies',
-      url: 'https://doi.org/10.1016/j.neubiorev.2022.104711',
-    },
+    title: 'Mood changed after short sessions',
+    copy: 'In a 28-day trial, participants rated their mood before and after five minutes of breathwork or mindfulness meditation. The three breathing groups combined reported a larger rise in positive mood. The individual groups were small. A change immediately after practice does not establish a lasting benefit.',
+    refs: ['mood'],
   },
   {
-    text: 'The double inhale of a physiological sigh reinflates collapsed alveoli and offloads CO₂ efficiently — part of why a long sigh is the body’s built-in reset.',
-    citation: {
-      label: 'Severs, Vlemincx & Ramirez 2022, Biological Psychology',
-      url: 'https://doi.org/10.1016/j.biopsycho.2022.108313',
-    },
+    title: 'Brief exercises have also been studied',
+    copy: 'In a pilot study with 47 university students, anxiety fell more after a minute of box breathing or repeated sighing than in a group without an exercise. Reaction times were slower after both exercises. These early findings may not apply to other people or situations.',
+    refs: ['pilot'],
   },
   {
-    text: 'Breathing is unusual: it is the one autonomic process we can directly steer, which makes it a lever on a system that is otherwise hard to reach.',
-  },
-];
-
-export interface Reading {
-  label: string;
-  url: string;
-  note: string;
-}
-
-/** PRD §6.5. Two, not ten — a reading list that cannot be finished is decoration. */
-export const FURTHER_READING_INTRO =
-  'If you want more than this page carries, these two are the places to start.';
-
-export const FURTHER_READING: Reading[] = [
-  {
-    label: 'Zaccaro et al. 2018, Frontiers in Human Neuroscience',
-    url: 'https://doi.org/10.3389/fnhum.2018.00353',
-    note: 'A systematic review of what slow breathing does to the body and brain: heart-rate variability and respiratory sinus arrhythmia rise, EEG alpha rises, and people report less anxiety and arousal. Free to read in full, which is why it is here.',
+    title: 'Sleep findings depend on how sleep is measured',
+    copy: 'A review of nine studies involving 457 people found that participants often reported sleeping better after slow breathing before bed. Findings from devices and sleep labs were inconclusive. Studies also varied in how long people practiced. The review covered several techniques, so it cannot settle whether 4-7-8 helps with sleep.',
+    refs: ['sleep'],
   },
   {
-    // The DOI, like every other citation here. PubMed and Europe PMC both look
-    // friendlier for a reader, but all three sit behind bot protection that I
-    // cannot see past from a headless browser, so I could not establish that
-    // either is actually easier to open. The DOI is at least canonical and
-    // permanent. The paywall is called out in the note instead.
-    label: 'Morgan, Lengacher & Seo 2025, Journal of Holistic Nursing',
-    url: 'https://doi.org/10.1177/08980101241273860',
-    note: 'The most recent systematic review aimed squarely at breathing exercises for anxiety and stress in adults. Nineteen studies; twelve reported significant improvement in anxiety. Its own caveat is worth keeping: there is still "limited evidence that includes large randomized controlled trials." Abstract free; the full text is paywalled.',
+    title: 'How long do the effects last?',
+    copy: 'A 2026 review looked beyond the first 24 hours in healthy adults. Across 12 studies with 1,521 participants, mental health outcomes on average favored breathing exercises. Results varied across studies. Longer follow-up is needed to learn how long any benefit lasts.',
+    refs: ['review'],
   },
 ];
-
-export interface TechniqueNote {
-  name: string;
-  note: string;
-}
-
-export const TECHNIQUE_NOTES: TechniqueNote[] = [
-  {
-    name: 'Box breathing',
-    note: 'Widely used for acute composure (popularized via military use). It performed comparably to other structured techniques in the Stanford randomized trial above.',
-  },
-  {
-    name: '4-7-8',
-    note: 'Popularized by Dr. Andrew Weil for relaxation and sleep onset. Direct trial evidence is thinner than for slow breathing generally — treat it as a slow-breathing variant with strong anecdotal adoption. Mild lightheadedness is common for beginners; start with 2–4 cycles.',
-  },
-  {
-    name: 'Coherent breathing (~5.5 breaths/min)',
-    note: 'The standard protocol in heart-rate-variability research — and the subject of the mixed placebo-controlled result above.',
-  },
-  {
-    name: 'Physiological sigh',
-    note: 'The best single-session evidence for a fast mood shift (Balban 2023).',
-  },
-];
-
+export const introduction =
+  'In controlled studies, people practicing breathwork reported modestly less stress on average. In one trial of 400 people, breathing at 5½ breaths a minute had no clear advantage for stress over breathing at 12.';
 export const SAFETY_POINTS: string[] = [
   'This site is an educational pacing tool, not medical advice, and is not a treatment for anxiety disorders, depression, or any condition.',
-  'Stop if you feel dizzy or lightheaded. Breath holds and long exhales can cause lightheadedness, especially when standing.',
+  'Stop if you feel dizzy, lightheaded or uncomfortable. Return to your usual breathing.',
   'If you are pregnant or have cardiovascular, respiratory, or panic-related conditions, check with a clinician before breath-hold practices.',
 ];
 

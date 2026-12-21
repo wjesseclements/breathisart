@@ -98,7 +98,13 @@ function Choices<T extends string | number>({
     </div>
   );
 }
-export function PreferencesSection({ children }: { children: ReactNode }) {
+export function PreferencesSection({
+  children,
+  patternId,
+}: {
+  children: ReactNode;
+  patternId: string;
+}) {
   const s = useSettings(),
     dark = useIsDarkTheme();
   const [expanded, expand] = useState(0),
@@ -292,7 +298,9 @@ export function PreferencesSection({ children }: { children: ReactNode }) {
         </section>
       ))}
       <div className="pfoot">
-        <Link to="/research">Research ↗</Link>
+        <Link to="/research" state={{ search: window.location.search, patternId }}>
+          Research
+        </Link>
         <details>
           <summary>Privacy</summary>
           <p>Preferences and patterns stay in this browser. No account, ads or analytics.</p>
