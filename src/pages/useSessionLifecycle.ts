@@ -35,6 +35,5 @@ export function useSessionLifecycle(pattern: BreathPattern) {
     summary,
     setSummary,
     sessionLengthMin,
-    finishing: limit !== null && session.elapsedSeconds >= limit - 20,
   };
 }

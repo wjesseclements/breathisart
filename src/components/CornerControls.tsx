@@ -2,22 +2,6 @@ import { ensureAudio, playCue, stopAudio } from '../engine/audio';
 import { useSettings } from '../store/useSettings';
 import { focusRing } from './ui';
 
-/**
- * The three fixed-corner controls, together because their rules only make
- * sense against each other.
- *
- * Left corner means stop: `End`, session only.
- * Right corner means adjust: phase tones always, settings when idle.
- *
- * The asymmetry on the right is deliberate. Silencing the tones is a one-tap
- * toggle you might want mid-breath; opening the drawer over a running session
- * is an interruption. So one stays and one steps aside.
- *
- * Extracted from `Home` when the sound toggle landed — that file was already
- * 479 lines against a ~150-line convention, and this is the one cluster in it
- * that is genuinely self-contained.
- */
-
 /** 44px, the minimum comfortable touch target, and the shape the `···` set.
  *  Width is set per button: the settings one animates its own away. */
 const cornerButton = `grid h-11 place-items-center rounded-full text-ink-faint ${focusRing}`;
@@ -73,18 +57,7 @@ function SpeakerIcon({ on }: { on: boolean }) {
   );
 }
 
-export function CornerControls({
-  idle,
-  inSession,
-  onOpenSettings,
-  onEnd,
-}: {
-  idle: boolean;
-  /** leading / running / paused — not `closing`, where End has already happened. */
-  inSession: boolean;
-  onOpenSettings: () => void;
-  onEnd: () => void;
-}) {
+export function SoundButton({ inSession, dock = false }: { inSession: boolean; dock?: boolean }) {
   const audioCues = useSettings((s) => s.audioCues);
   const setAudioCues = useSettings((s) => s.setAudioCues);
   const volume = useSettings((s) => s.volume);
@@ -111,33 +84,35 @@ export function CornerControls({
   };
 
   return (
+    <button
+      type="button"
+      onClick={toggleTones}
+      aria-label="Session sounds"
+      aria-pressed={audioCues}
+      className={dock ? `speaker ${focusRing}` : `${cornerButton} ${cornerHover} w-11`}
+    >
+      <SpeakerIcon on={audioCues} />
+    </button>
+  );
+}
+export function CornerControls({
+  running,
+  idle,
+  inSession,
+  onOpenSettings,
+  onEnd,
+}: {
+  running: boolean;
+  idle: boolean;
+  /** leading / running / paused — not `closing`, where End has already happened. */
+  inSession: boolean;
+  onOpenSettings: () => void;
+  onEnd: () => void;
+}) {
+  return (
     <>
       <div className="fixed right-[max(1.25rem,env(safe-area-inset-right))] top-[calc(1.25rem+env(safe-area-inset-top))] z-30 flex items-center">
-        {/* On the idle screen rather than two levels deep in Settings, where
-            nobody found it (PLAN_V2 slice 23). The default stays off — a
-            stress tool gets opened in open-plan offices — so the fix to
-            discoverability is placement, not the default.
-
-            Visible in EVERY state, unlike its neighbour. It first shipped
-            idle-only, mirroring the `···`, which was wrong: mid-session is
-            precisely when you want to silence it — someone walks in, or the
-            tones turn out to be more intrusive than they sounded. Idle-only
-            meant ending the session to change your mind. The settings button
-            keeps hiding, because a drawer over a running breath is a genuine
-            interruption and a one-tap toggle is not.
-
-            Its neighbour collapses its width rather than just fading, so this
-            one slides into the corner the dots vacate instead of sitting in a
-            gap where a control used to be. */}
-        <button
-          type="button"
-          onClick={toggleTones}
-          aria-label="Session sounds"
-          aria-pressed={audioCues}
-          className={`${cornerButton} ${cornerHover} w-11`}
-        >
-          <SpeakerIcon on={audioCues} />
-        </button>
+        {!running && <SoundButton inSession={inSession} />}
 
         <button
           type="button"
@@ -157,37 +132,16 @@ export function CornerControls({
         </button>
       </div>
 
-      {/*
-        Persistent End (PLAN_V2 slice 18).
-
-        The plan specified 28% opacity. That is not shippable: measured against
-        the scene behind it, --ink-faint at 28% is 1.67:1 in dark and 1.50:1 in
-        light, under even the 3:1 floor for a non-text control, and it takes
-        78-87% before a 13px label clears 4.5:1. At that point the alpha is
-        doing nothing. So the quietness comes from the token instead —
-        --ink-faint is the palette's quietest legible tier, and at full opacity
-        it measures 6.18:1 dark and 5.20:1 light on screen. Dim enough to
-        ignore, which was the point; visible enough to find, which the opacity
-        number would have cost.
-
-        `aria-hidden` because End already exists in the HUD as a labelled
-        button, stays in the accessibility tree even while the HUD is visually
-        faded, and is reachable by keyboard throughout. A second "End, button"
-        would only double-announce, and an unlabelled × would be worse. This is
-        a redundant pointer affordance, so it is pointer-only by design — which
-        is also why it can afford to be a glyph rather than a word.
-      */}
-      <button
-        type="button"
-        onClick={onEnd}
-        aria-hidden="true"
-        tabIndex={-1}
-        className={`fixed left-[max(1.25rem,env(safe-area-inset-left))] top-[calc(1.25rem+env(safe-area-inset-top))] z-30 grid h-11 w-11 place-items-center rounded-full text-ink-faint transition-opacity duration-500 hover:text-ink ${
-          inSession ? 'opacity-100' : 'pointer-events-none opacity-0'
-        }`}
-      >
-        <CloseIcon />
-      </button>
+      {inSession && (
+        <button
+          type="button"
+          onClick={onEnd}
+          aria-label="End session"
+          className={`${focusRing} fixed left-[max(1.25rem,env(safe-area-inset-left))] top-[calc(1.25rem+env(safe-area-inset-top))] z-30 grid h-11 w-11 place-items-center rounded-full text-ink-faint hover:text-ink`}
+        >
+          <CloseIcon />
+        </button>
+      )}
     </>
   );
 }

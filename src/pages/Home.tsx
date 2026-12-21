@@ -1,4 +1,5 @@
 import '../haven.css';
+import './session.css';
 import { SharedPatternBanner } from '../components/SharedPatternBanner';
 import { setSessionActive } from '../pwaUpdate';
 import { useIdleControls } from './useIdleControls';
@@ -30,8 +31,7 @@ type DrawerView = null | { kind: 'menu' } | { kind: 'builder'; pattern: BreathPa
 export default function Home() {
   const { pattern, sharedPattern, sharedInvalid, saveShared, clearShared, choose } =
     useSharedPattern();
-  const { session, summary, setSummary, sessionLengthMin, finishing } =
-    useSessionLifecycle(pattern);
+  const { session, summary, setSummary, sessionLengthMin } = useSessionLifecycle(pattern);
   const { status, start, stop, close: endSession } = session;
   const resumedFromAway = useSessionVisibility(session);
   const hud = useSessionHUD(status);
@@ -100,6 +100,8 @@ export default function Home() {
       <main
         className={
           'scene Haven ' +
+          status +
+          ' ' +
           (ready ? 'ready' : idle ? 'summary' : 'active') +
           (reducedMotion ? ' reduced' : '')
         }
@@ -114,12 +116,15 @@ export default function Home() {
           reducedMotion={reducedMotion}
         />
 
-        <CornerControls
-          idle={idle}
-          inSession={cornerEndVisible}
-          onOpenSettings={() => setDrawer({ kind: 'menu' })}
-          onEnd={endSession}
-        />
+        {(ready || cornerEndVisible) && (
+          <CornerControls
+            running={status === 'running'}
+            idle={idle}
+            inSession={cornerEndVisible}
+            onOpenSettings={() => setDrawer({ kind: 'menu' })}
+            onEnd={endSession}
+          />
+        )}
 
         <div className="hero">
           <Pacer
@@ -155,9 +160,7 @@ export default function Home() {
                   session={session}
                   pattern={pattern}
                   limitSeconds={sessionLengthMin === null ? null : sessionLengthMin * 60}
-                  finishing={finishing}
                   visible={status === 'paused' || !hud.hidden}
-                  onEnd={endSession}
                 />
               )}
             </div>

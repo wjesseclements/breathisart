@@ -35,10 +35,7 @@ export function SessionProgress({
   if (limitSeconds === null || reducedMotion) return null;
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-px overflow-hidden"
-    >
+    <div aria-hidden="true" className="pointer-events-none horizon fixed z-20">
       <div
         ref={barRef}
         className="h-full w-full origin-left bg-[rgb(var(--accent-core)/0.15)]"

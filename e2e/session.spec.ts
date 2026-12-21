@@ -334,3 +334,34 @@ test('Tidal Studio templates, holds, preview and discard preserve the session', 
   await expect(begin(page)).toBeVisible();
   await expect(button(page, 'Session sounds')).toHaveAttribute('aria-pressed', 'false');
 });
+
+test.describe('Lantern touch controls', () => {
+  test.use({ hasTouch: true });
+  test('the hidden dock wakes without pausing and stays available during pause', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto('/');
+    await begin(page).tap();
+    await button(page, 'Skip').tap();
+    const pause = button(page, 'Pause');
+    const dock = page.locator('.dock');
+    await page.clock.fastForward(9000);
+    await expect(dock).toHaveCSS('opacity', '1');
+    const point = await pause.boundingBox();
+    if (!point) throw Error('Missing pause target');
+    await page.clock.fastForward(1200);
+    await expect(dock).toHaveCSS('opacity', '0');
+    await expect(button(page, 'End session')).toBeVisible();
+    await page.touchscreen.tap(point.x + point.width / 2, point.y + point.height / 2);
+    await expect(dock).toHaveCSS('opacity', '1');
+    await pause.tap();
+    await page.clock.fastForward(12000);
+    await button(page, 'Resume').tap();
+    await expect(dock).toHaveCSS('opacity', '1');
+    await button(page, 'End session').tap();
+    await page.clock.fastForward(3000);
+    await button(page, 'Done').tap();
+    await expect(begin(page)).toBeVisible();
+  });
+});

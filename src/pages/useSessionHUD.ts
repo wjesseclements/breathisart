@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { EngineStatus } from '../engine/breathEngine';
-const HUD_HIDE_DELAY_MS = 4000;
+const HUD_HIDE_DELAY_MS = 10000;
 export function useSessionHUD(status: EngineStatus) {
   // While running, the HUD fades out after a few seconds; tapping anywhere
   // or pressing any key brings it back. Pausing always shows it.
@@ -15,11 +15,12 @@ export function useSessionHUD(status: EngineStatus) {
       window.clearTimeout(timer);
       timer = window.setTimeout(hide, HUD_HIDE_DELAY_MS);
     };
-    window.addEventListener('pointerdown', reveal);
+    // Wait for the click target to be resolved so a touch cannot activate a newly revealed button.
+    window.addEventListener('click', reveal, true);
     window.addEventListener('keydown', reveal);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('pointerdown', reveal);
+      window.removeEventListener('click', reveal, true);
       window.removeEventListener('keydown', reveal);
     };
   }, [status]);
