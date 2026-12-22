@@ -1,3 +1,5 @@
+import { Rhythm } from './Rhythm';
+import './selectors.css';
 import { useEffect, useRef, useState } from 'react';
 import { BUILT_IN_PATTERNS, describePhases, type BreathPattern } from '../engine/patterns';
 import { useSettings } from '../store/useSettings';
@@ -18,11 +20,14 @@ export function useIdleControls(
     dialog.current?.close();
     open('');
   };
+  const [unlimited, setUnlimited] = useState(true);
   const duration = s.sessionLengthMin;
   useEffect(() => {
     if (sheet) {
       dialog.current?.showModal();
       dialog.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus();
+      if (sheet === 'Duration' && !dialog.current?.querySelector('[aria-pressed=true]'))
+        dialog.current?.querySelector('input')?.focus();
     }
   }, [sheet]);
   useEffect(() => {
@@ -62,6 +67,7 @@ export function useIdleControls(
       aria-haspopup="dialog"
       onClick={() => {
         setMinutes(String(duration || 5));
+        setUnlimited(duration === null);
         open('Duration');
       }}
     >
@@ -94,95 +100,148 @@ export function useIdleControls(
       {trigger}
     </div>
   );
+
+  const pat = sheet === 'Breathing pattern';
+  const presets = [3, 5, 10];
+  const length = unlimited ? null : Number(minutes);
+  const custom = length !== null && !presets.includes(length);
+  const valid = length === null || (Number.isInteger(length) && length >= 1 && length <= 180);
+  function chooseTime(value: number | null) {
+    setUnlimited(value === null);
+    if (value !== null) setMinutes(String(value));
+  }
+  function adjust(value: number) {
+    chooseTime(Math.max(1, Math.min(180, Math.round(value))));
+  }
+  function edit(value: BreathPattern | null) {
+    close();
+    builder(value);
+  }
   const panel = (
     <dialog
       ref={dialog}
-      className="panel"
+      className={pat ? 'selector' : 'selector durationPicker'}
       aria-label={sheet}
       onCancel={close}
       onClick={(e) => {
         if (e.target === dialog.current) close();
       }}
     >
-      <div>
+      <section>
         <header>
-          {sheet}
+          <h2>{sheet}</h2>
           <button aria-label="Close" onClick={close}>
             ×
           </button>
         </header>
-        {sheet === 'Breathing pattern' && (
-          <>
-            {!pattern.builtIn && pos >= 0 && (
+        <div className="options" key={sheet}>
+          {pat ? (
+            <div className="catalog">
+              {list.map((p) => (
+                <button
+                  className="entryPick"
+                  key={p.id}
+                  aria-pressed={p.id === pattern.id}
+                  onClick={() => select(p.id)}
+                >
+                  <Rhythm p={p} />
+                  <span>
+                    <b>{p.name}</b>
+                    <small>{describePhases(p.phases)}</small>
+                    {p.builtIn && <em>{p.tagline}</em>}
+                  </span>
+                  {p.id === pattern.id && <i aria-hidden="true">✓</i>}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
               <button
-                className="option"
-                onClick={() => {
-                  close();
-                  builder(pattern);
-                }}
+                className="infinity"
+                aria-pressed={length === null}
+                onClick={() => chooseTime(null)}
               >
-                Edit {pattern.name}
-              </button>
-            )}
-            {list.map((p) => (
-              <button
-                className="option"
-                key={p.id}
-                aria-pressed={pattern.id === p.id}
-                onClick={() => select(p.id)}
-              >
+                <strong aria-hidden="true">∞</strong>
                 <span>
-                  {p.name}
-                  <small>{describePhases(p.phases)}</small>
-                  {p.builtIn && <small>{p.tagline}</small>}
+                  <b>Open-ended</b>
+                  <small>Finish whenever you like</small>
                 </span>
               </button>
-            ))}
-            <button
-              className="option"
-              onClick={() => {
-                close();
-                builder(null);
-              }}
-            >
-              ＋ New pattern
-            </button>
-          </>
-        )}
-        {sheet === 'Duration' && (
-          <>
-            {[null, 3, 5, 10].map((m) => (
-              <button
-                className="option"
-                key={String(m)}
-                aria-pressed={duration === m}
-                onClick={() => time(m)}
+              <div className="presets">
+                {presets.map((m) => (
+                  <button key={m} aria-pressed={length === m} onClick={() => chooseTime(m)}>
+                    <b>{m}</b> min
+                  </button>
+                ))}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (valid) time(length);
+                }}
               >
-                {m ? m + ' minutes' : 'Open-ended'}
+                <label htmlFor="customTime">
+                  Custom time <small>1–180 minutes</small>
+                </label>
+                <div className={'adjust ' + (custom ? 'on' : '')}>
+                  <button
+                    type="button"
+                    aria-label="One minute less"
+                    onClick={() => adjust(Number(minutes) - 1)}
+                  >
+                    −
+                  </button>
+                  <input
+                    id="customTime"
+                    aria-label="Minutes"
+                    type="number"
+                    inputMode="numeric"
+                    required
+                    min="1"
+                    max="180"
+                    value={minutes}
+                    onFocus={(e) => e.target.select()}
+                    onClick={() => setUnlimited(false)}
+                    onChange={(e) => {
+                      setMinutes(e.target.value);
+                      setUnlimited(false);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label="One minute more"
+                    onClick={() => adjust(Number(minutes) + 1)}
+                  >
+                    ＋
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+        </div>
+        <footer>
+          {pat ? (
+            <>
+              <button className="new" onClick={() => edit(null)}>
+                ＋ New pattern
               </button>
-            ))}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                time(Number(minutes));
-              }}
-            >
-              <label>
-                Minutes
-                <input
-                  required
-                  min="1"
-                  max="180"
-                  type="number"
-                  value={minutes}
-                  onChange={(e) => setMinutes(e.target.value)}
-                />
-              </label>
-              <button>Apply</button>
-            </form>
-          </>
-        )}
-      </div>
+              {!pattern.builtIn && pos >= 0 && (
+                <button
+                  className="new"
+                  aria-label={'Edit ' + pattern.name}
+                  onClick={() => edit(pattern)}
+                >
+                  Edit
+                </button>
+              )}
+            </>
+          ) : (
+            <button disabled={!valid} className="commit" onClick={() => time(length)}>
+              Set duration
+            </button>
+          )}
+        </footer>
+      </section>
     </dialog>
   );
   return { picker, panel, sheet };

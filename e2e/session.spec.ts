@@ -272,7 +272,7 @@ test('dim mode and duration survive reload, pattern menu restores focus', async 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await button(page, 'Open-ended').click();
   await page.getByLabel('Minutes', { exact: true }).fill('17');
-  await button(page, 'Apply').click();
+  await button(page, 'Set duration').click();
   await page.reload();
   await expect(button(page, '17 min')).toBeVisible();
   await expect(page.locator('.scene canvas').first()).toHaveCSS('filter', /brightness/);
@@ -364,4 +364,32 @@ test.describe('Lantern touch controls', () => {
     await button(page, 'Done').tap();
     await expect(begin(page)).toBeVisible();
   });
+});
+
+test('Tidal Cove confirms duration changes and discards cancelled drafts', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Open-ended').click();
+  const panel = page.getByRole('dialog', { name: 'Duration' });
+  await panel.getByRole('button', { name: '10 min' }).click();
+  await button(page, 'Close').click();
+  await button(page, 'Open-ended').click();
+  await expect(panel.getByRole('button', { name: /Open-ended/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await panel.getByRole('button', { name: '10 min' }).click();
+  await button(page, 'Set duration').click();
+  await button(page, '10 min').click();
+  const minutes = page.getByRole('spinbutton', { name: 'Minutes' });
+  for (const value of ['', '0', '181', '2.5']) {
+    await minutes.fill(value);
+    await expect(button(page, 'Set duration')).toBeDisabled();
+  }
+  await minutes.fill('17');
+  await button(page, 'One minute more').click();
+  await button(page, 'Set duration').click();
+  await button(page, '18 min').click();
+  await panel.getByRole('button', { name: /Open-ended/ }).click();
+  await button(page, 'Set duration').click();
+  await expect(button(page, 'Open-ended')).toBeVisible();
 });
