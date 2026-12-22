@@ -471,3 +471,46 @@ dialog button:focus-visible {
 .dark.dim .scene .light:after {
   opacity: 0.28;
 }
+
+/* Reserve room for shared-link actions without repeating the name and phases. */
+.scene.ready:has(.shared-actions) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(68px, 1fr) auto minmax(min-content, 1fr);
+  --gap: clamp(8px, 1.6svh, 18px);
+  --unit: min(42svh, 76vw, 405px, max(125px, calc(100svh - 475px)));
+}
+.scene.ready:has(.shared-actions) footer {
+  padding-top: 6px;
+}
+@media (max-height: 740px) and (orientation: portrait) {
+  .scene.ready:has(.shared-actions) .name {
+    font-size: 22px;
+    min-height: 34px;
+  }
+  .scene.ready:has(.shared-actions) .picker {
+    gap: 2px;
+  }
+  .scene.ready:has(.shared-actions) .identitySlot {
+    min-height: 0;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .scene.ready:has(.shared-actions) {
+    grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
+    grid-template-rows: 56px 1fr auto;
+    --unit: min(38vw, 66svh);
+  }
+  .scene.ready .name,
+  .scene.ready .times {
+    max-width: 49vw;
+  }
+  .scene.ready:has(.shared-actions) .picker {
+    gap: 0;
+  }
+  .scene.ready:has(.shared-actions) .name {
+    font-size: 20px;
+  }
+  .scene.ready:has(.shared-actions) footer {
+    padding-top: 0;
+  }
+}

@@ -193,7 +193,7 @@
   position: sticky;
   bottom: 0;
   gap: 12px;
-  padding: 15px 0 4px;
+  padding: 15px 0 max(8px, env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--panel) 25%);
   z-index: 2;
 }
@@ -279,7 +279,7 @@
     width: 57px;
   }
 }
-@media (max-height: 600px) {
+@media (max-height: 330px) {
   .actions {
     position: static;
   }
@@ -431,4 +431,18 @@ html:not(.dark) .step.marked button {
   .builder .live span {
     font-size: 14px;
   }
+}
+.builder .dial circle[role='button']:focus-visible {
+  stroke: var(--fg);
+  outline: none;
+}
+.settings-panel:has(.builder) .prefs {
+  scroll-padding-bottom: 76px;
+}
+
+.settings-panel:has(.builder:not(.trying)) .prefs {
+  padding-bottom: 0;
+}
+.settings-panel:has(.builder) .question {
+  padding-bottom: max(30px, env(safe-area-inset-bottom));
 }

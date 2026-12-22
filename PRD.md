@@ -37,7 +37,7 @@ A breath-pacing web app. Visitors land on a full-screen animated pacer, pick a b
 |---|---|---|
 | Framework | Vite + React 18 + TypeScript | Fast dev loop, Claude Code works very well with it |
 | Styling | Tailwind CSS | Rapid iteration, consistent design tokens |
-| Animation | Framer Motion for UI transitions; **requestAnimationFrame + SVG/CSS transforms for the pacer itself** | The pacer must be driven by a single rAF clock, not chained CSS animations, so phases never drift |
+| Animation | Framer Motion for UI transitions; **requestAnimationFrame with canvas and SVG for the pacer** | The pacer must be driven by a single rAF clock, not chained CSS animations, so phases never drift |
 | State | Zustand (or React context if simpler) | Tiny, no boilerplate |
 | Persistence | localStorage | Custom patterns, settings, last-used pattern |
 | Routing | React Router (two routes: `/` and `/research`) | Minimal |
@@ -51,20 +51,21 @@ A breath-pacing web app. Visitors land on a full-screen animated pacer, pick a b
 src/
   components/
     Pacer/            # the animated visual + phase engine
-    PatternPicker/    # horizontal chips / bottom sheet
+    SharedPatternBanner.tsx  # save or dismiss an incoming pattern
     SettingsDrawer/   # slide-in menu
-    SessionHUD/       # elapsed time, cycle count, end-session
+    SessionHUD/       # Lantern controls, session progress and Afterglow
   engine/
     breathEngine.ts   # rAF clock, phase state machine
     patterns.ts       # built-in pattern definitions + schema
     audio.ts          # WebAudio cue synthesis
   pages/
     Home.tsx
+    useIdleControls.tsx  # Tidal Cove selectors
     Research.tsx
   store/
     useSettings.ts
 public/
-  manifest, icons
+  icons (Vite generates the manifest)
 ```
 
 ---
@@ -122,9 +123,8 @@ A centered orb/ring that **expands on inhale, holds steady (with a subtle shimme
 - A subtle countdown number (optional, toggleable — some users find numbers stressful).
 
 ### Motion quality requirements
-- Scale the orb with an **easing curve that mimics breath**: ease-in-out sinusoidal (`0.5 - 0.5*cos(πt)`), not linear and not springy. Inhale and exhale should feel organic, never mechanical.
-- Animate **only `transform` and `opacity`** (GPU-composited). No layout-triggering properties. Target 60fps on a mid-range phone.
-- Layered depth: soft radial gradient orb + 2–3 blurred halo layers expanding at slightly different rates (parallax breathing effect).
+- Drive canvas rendering and phase progress from the same engine snapshot. Ease direct reversals over a 1.5-second window without extending phase durations.
+- Tidal Opal uses translucent water, a reflected glow and limited wave height and speed. Keep the main thread responsive during sustained playback.
 - Idle state (before pressing start): the orb drifts in a very slow ambient float so the page never feels dead.
 - **`prefers-reduced-motion`**: replace scaling with a gentle opacity/color crossfade and rely on the progress ring + text. This is mandatory, not nice-to-have.
 
@@ -139,19 +139,19 @@ A centered orb/ring that **expands on inhale, holds steady (with a subtle shimme
 
 ### Home (`/`)
 1. Load → pacer idle, last-used pattern preloaded (localStorage), single prominent "Begin" affordance (tapping the orb itself also starts).
-2. Pattern chips (horizontally scrollable on mobile) directly under the orb: Box, 4-7-8, Coherent, Calm, Sigh, Custom.
-3. During session: chips fade away, a minimal HUD appears (elapsed time, cycle count, pause, end). Tap anywhere to reveal controls if hidden.
-4. End session → gentle summary ("6 min · 32 cycles") with "Again" and "Done".
-5. A standing safety line on the idle screen, under the research link, for every pattern: **"Go gently, and stop if you feel lightheaded."** It replaced a one-time tip shown only for 4-7-8. Holds and long exhales can cause lightheadedness in any pattern, not just one, and a notice shown once and dismissed protected nobody the second time. Quiet type, one line on a phone, never a popup. The full caution stays on the research page (§6.4).
+2. Choose a pattern from the illustrated list. Confirm open-ended breathing, a preset or 1–180 custom minutes in the duration selector.
+3. Lantern shows time, pause and sound in a dock that fades after ten seconds. A background tap reveals it. End stays visible.
+4. Canceling a countdown returns to idle. A manual exit under five active seconds skips the summary unless a full cycle has finished. Afterglow ends qualifying sessions with a wordless fade, followed by duration, pattern, cycles, Done and Repeat.
+5. A standing safety line on the idle screen, under the research link, for every pattern: **"Go gently. Stop if you feel lightheaded."** It replaced a one-time tip shown only for 4-7-8. Holds and long exhales can cause lightheadedness in any pattern, not just one, and a notice shown once and dismissed protected nobody the second time. Quiet type, one line on a phone, never a popup. The full caution stays on the research page (§6.4).
 
-### Settings drawer (hamburger or "···" icon, top corner, low-contrast)
-- **Custom patterns**: builder UI — add/remove/reorder phases, set kind + seconds (steppers + direct input), live mini-preview of the orb running the pattern, name it (up to 24 characters), save. Saved patterns appear in the picker with an edit/delete affordance. The cap exists because the name becomes a picker chip and the title above Begin: a realistic 24-character name fits both on a 360px phone without wrapping.
-- **Session length**: open-ended (default), or timed (3/5/10 min or custom) ending on the first exhale boundary at or after the target, or the cycle boundary when there are no exhales. Show “Finish this breath” during the overrun. Play a completion chime only when session sounds are enabled.
-- **Audio cues**: off (default) / soft tones. Synthesize with WebAudio (rising tone on inhale start, falling on exhale start, soft tick on hold) — no audio files needed. Volume slider.
+### Settings and pattern editing
+- **Custom patterns**: builder UI — add/remove/reorder phases, set kind + seconds (steppers + direct input), live mini-preview of the orb running the pattern, name it (up to 24 characters), save. Saved patterns appear in the picker with an edit/delete affordance.
+- **Session length** is selected on Home. Timed sessions finish at the first exhale boundary at or after the target or the next cycle boundary when there are no exhales. The clock shows “Finishing” during the overrun.
+- **Audio cues** are opt-in. Offer Shore, Air and Grove with independent tone level, hold resonance, preview and volume. Fade the mix at completion.
 - **Haptics** (mobile, where supported): gentle vibration pulse at phase changes via `navigator.vibrate`.
 - **Visual options**: show/hide countdown numbers, theme (dark/light/system), reduced-motion override.
 - **Link: "The science of slow breathing" → `/research`**
-- **Link: About / disclaimer**
+- The research page includes the safety guidance and disclaimer.
 
 ### Research page (`/research`)
 Long-form, readable (max-width ~65ch), same visual language. Content in §6. Each summary card: claim → what the study actually did → what it found → citation link. A back-to-breathing button floats persistently.

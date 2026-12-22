@@ -1,4 +1,27 @@
-# VERIFY.md — what Lamptide still needs from a human and a device
+# Quiet Haven release checks
+
+The release candidate was tested against the previous main build at `29cfb51`.
+The older status board below describes an earlier design.
+
+## Automated and local checks
+
+- A clean npm install from the lockfile and a full npm audit passed. The scoped Workbox build override is documented in the README.
+- Run `npm run lint`, `npm test`, `npm run build` and `npm run test:e2e`. The release run covered 115 unit cases and 50 browser cases across Chromium and WebKit.
+- Exercise a service-worker upgrade on the same localhost origin. Install the previous build, save a shared pattern, change settings and start breathing. Serve the candidate, request a worker update and confirm the active page stays in place. End, dismiss the recap and check the new controls, pattern and preferences. Repeat while renaming a saved pattern and save the draft after the worker changes. Both paths passed in Chromium.
+- With the network disabled after the upgrade, reload the guide and start a session on Home. Both worked. Local browser checks observed no external requests during the tested flows.
+- Local axe scans of idle, shared link, selectors, builder (simple and advanced), settings, breathing, paused, completed and guide states reported no violations in the selected WCAG A/AA and best-practice checks across dark, light and dim themes.
+- Local mobile Lighthouse runs on Home scored 80, 99 and 99 for performance, 100 for accessibility and 100 for best practices. Layout shift was zero. The initial run recorded 740 ms total blocking time. Both repeats recorded zero.
+- A one-minute, audio-enabled Box Breathing session completed in headless Chromium with 3,118 animation frames over 60.24 seconds, no gaps over 50 ms and no observed long tasks. This measures browser callbacks on the test host. The Android 60 fps goal remains unverified.
+- Inspect 320×568, 390×844, 844×390, 768×1024 and 1440×900 layouts. Check the longest shared name, actions and caution text. Test the builder with the keyboard open on actual phones.
+
+## Physical-device checks before sign-off
+
+1. On iOS Safari, use VoiceOver for the selectors, session controls, phase announcements and Done. Check safe areas in both orientations and keyboard access to custom fields.
+2. Listen to a full cycle, pause, mute, switch apps and return. Try headphones or Bluetooth, plus one phone audio interruption.
+3. Check the installed app offline and verify wake lock behavior. Measure sustained frame pacing and battery use on a mid-range Android device. Emulation cannot validate the hardware targets.
+4. After explicit release approval, verify the production origin, the installed upgrade path and a fresh online and offline load. Keep the previous deployment available for rollback.
+
+## Historical device notes
 
 Items 1, 2, 6 and 9 are still unverified — not "probably fine" but
 **unverified**. I built them, reasoned about them, and in some cases measured

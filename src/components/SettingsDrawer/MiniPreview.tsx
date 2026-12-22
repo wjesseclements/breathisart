@@ -106,7 +106,7 @@ export function MiniPreview({
       {full ? (
         orb
       ) : (
-        <div className="dial" aria-label="Cycle timeline">
+        <div className="dial" role="group" aria-label="Cycle timeline">
           {orb}
           <svg viewBox="0 0 180 180">
             {phases.map((p, i) => {
@@ -114,6 +114,14 @@ export function MiniPreview({
                 ? simple.map((v, j) => (v ? j : -1)).filter((j) => j >= 0)[i]
                 : i;
               const length = (100 * p.seconds) / duration;
+              const selectPhase = (focusField: boolean) => {
+                pick(index);
+                const row = document.querySelectorAll(simple ? '.builder .step' : '.builder .adv')[
+                  index
+                ];
+                if (focusField) row?.querySelector<HTMLElement>('input,select')?.focus();
+                row?.scrollIntoView({ block: 'nearest' });
+              };
               return (
                 <circle
                   key={i}
@@ -127,12 +135,15 @@ export function MiniPreview({
                   strokeWidth={index === selected ? 13 : 8}
                   fill="none"
                   opacity={index === selected ? 1 : 0.65}
-                  onClick={() => {
-                    pick(index);
-                    const row = document.querySelectorAll(
-                      simple ? '.builder .step' : '.builder .adv',
-                    )[index];
-                    if (row) row.scrollIntoView({ block: 'nearest' });
+                  role="button"
+                  aria-label={`Edit phase ${i + 1}, ${phaseWord(p)}, ${p.seconds} seconds`}
+                  tabIndex={0}
+                  onClick={() => selectPhase(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectPhase(true);
+                    }
                   }}
                   style={{ cursor: 'pointer' }}
                 />

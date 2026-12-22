@@ -108,7 +108,11 @@ function Step({
           placeholder="Off"
           onFocus={(e) => e.target.select()}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Enter' || e.key === 'Escape') {
+              // Commit the field before a subsequent Escape can dismiss the draft.
+              e.stopPropagation();
+              e.currentTarget.blur();
+            }
           }}
           onBlur={(e) => {
             const n = e.target.valueAsNumber;
@@ -151,6 +155,8 @@ export function PatternBuilder({
     total = phases.reduce((a, p) => a + p.seconds, 0);
   const input = useRef<HTMLInputElement>(null),
     picker = useRef<HTMLDialogElement>(null);
+  const tryButton = useRef<HTMLButtonElement>(null);
+  const wasFull = useRef(false);
   const back = () => {
     tryIt(false);
     listen(false);
@@ -166,6 +172,8 @@ export function PatternBuilder({
     if (full)
       document.querySelector<HTMLButtonElement>('.builder .return')?.focus({ preventScroll: true });
     else if (confirm) document.querySelector<HTMLButtonElement>('.question button')?.focus();
+    else if (wasFull.current) tryButton.current?.focus();
+    wasFull.current = full;
   }, [full, confirm]);
   function load(id: string) {
     const p = BUILT_IN_PATTERNS.find((v) => v.id === id);
@@ -354,6 +362,7 @@ export function PatternBuilder({
           {initial && <button onClick={() => ask('Delete')}>Delete pattern</button>}
           <div className="actions">
             <button
+              ref={tryButton}
               disabled={!valid}
               onClick={() => {
                 pause(false);

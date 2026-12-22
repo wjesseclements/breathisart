@@ -441,3 +441,44 @@ test('reduced motion skips the long closing animation', async ({ page }) => {
   await button(page, 'Done').click();
   await expect(begin(page)).toBeFocused();
 });
+
+test('keyboard timeline access and Escape protect an uncommitted field', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Box Breathing').click();
+  await page.getByRole('button', { name: /New pattern/ }).click();
+  const timeline = page.getByRole('group', { name: 'Cycle timeline' });
+  await timeline.getByRole('button', { name: /Edit phase 1/ }).press('Enter');
+  const inhale = page.getByLabel('Inhale seconds');
+  await expect(inhale).toBeFocused();
+  await inhale.fill('7');
+  await page.keyboard.press('Escape');
+  await expect(inhale).toHaveValue('7');
+  await page.keyboard.press('Escape');
+  await button(page, 'Keep editing').click();
+  await expect(inhale).toHaveValue('7');
+  await button(page, 'Try pattern').click();
+  await button(page, 'Return to editor').click();
+  await expect(button(page, 'Try pattern')).toBeFocused();
+  await button(page, 'Advanced sequence ›').click();
+  await expect(page.getByRole('group', { name: 'Phase 1', exact: true })).toBeVisible();
+});
+
+test('shared patterns keep the primary actions and safety line on screen', async ({ page }) => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?p=in5.5-h1-out6-h2&n=ABCDEFGHIJKLMNOPQRSTUVWX');
+    for (const item of [
+      begin(page),
+      button(page, 'Save this pattern'),
+      button(page, 'Dismiss'),
+      page.getByText(/Go gently/),
+    ]) {
+      await expect(item).toBeInViewport({ ratio: 0.99 });
+    }
+  }
+});

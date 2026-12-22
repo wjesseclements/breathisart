@@ -8,10 +8,25 @@ A breath-pacing web app: an animated orb paces inhale/hold/exhale through built-
 - Build plan: [PLAN.md](./PLAN.md)
 - Working conventions: [CLAUDE.md](./CLAUDE.md)
 
+## Quiet Haven
+
+Use the Tidal Cove selectors below the orb to choose a pattern and confirm a
+duration. Tidal Studio edits local patterns and previews their phases. The
+Quiet Guide at `/research` can select a pattern without starting it.
+
+The Lantern dock fades after ten seconds of inactivity. A background tap
+reveals it. The orb toggles pause, and the corner close button ends the session.
+Settings open from the idle screen.
+
 ## Develop
 
+Use Node 22 as in CI. The lockfile includes a scoped `glob` override for
+`workbox-build`. Revisit it when Workbox adopts an updated version and
+verify precaching and offline upgrades before removing it.
+
+
 ```sh
-npm install
+npm ci
 npm run dev      # local dev server
 npm run test     # Vitest
 npm run lint     # ESLint + Prettier check
@@ -31,11 +46,17 @@ an exhale. A trailing hold does not count as a completed cycle until it ends.
 The speaker controls the continuous soundscape and breath tone. The settings test
 tone is a separate explicit action.
 
-Home composes four hooks in `src/pages`. Shared links, session lifecycle,
+Home composes dedicated hooks in `src/pages`. Shared links, session lifecycle,
 visibility and HUD transitions each have their own hook. The engine owns all
 phase boundaries. Only UI timers belong in the hooks. Updates wait until the
 session, summary and drawer are closed. Settings use version 1 of the existing
 `stillpoint:settings` entry so legacy installations keep valid patterns.
+
+A countdown cancellation goes straight home. Before five active seconds,
+ending manually skips the recap unless a full cycle has finished. Otherwise
+Afterglow settles the orb for 3.5 seconds, then displays time, pattern and
+completed cycles. Tap to skip the animation. Reduced motion goes straight to
+the summary. Done restores focus to Begin. Repeat uses the existing settings.
 
 ## Browser checks
 

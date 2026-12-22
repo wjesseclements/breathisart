@@ -33,7 +33,11 @@ export function PhaseRow({ phase, index, count, onChange, onMove, onRemove }: Ph
    * at the far end, away from the ones that merely reorder.
    */
   return (
-    <li className="flex flex-col gap-2 rounded-lg border border-line p-2">
+    <div
+      role="group"
+      aria-label={`Phase ${n}`}
+      className="flex flex-col gap-2 rounded-lg border border-line p-2"
+    >
       <div className="flex items-center gap-2">
         <select
           value={phase.kind}
@@ -104,6 +108,6 @@ export function PhaseRow({ phase, index, count, onChange, onMove, onRemove }: Ph
           ✕
         </button>
       </div>
-    </li>
+    </div>
   );
 }

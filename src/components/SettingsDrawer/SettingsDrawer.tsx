@@ -21,22 +21,22 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
 
   const down = useRef(0);
   const reducedMotion = usePrefersReducedMotion();
-  const asideRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   // Keep Tab cycling inside the dialog (aria-modal hides the background
   // from screen readers but not from the keyboard).
   const trapFocus = (e: KeyboardEvent<HTMLElement>) => {
-    if (asideRef.current?.querySelector('dialog[open]')) return;
-    if (e.key !== 'Tab' || !asideRef.current) return;
-    const focusable = Array.from(asideRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0,
+    if (panelRef.current?.querySelector('dialog[open]')) return;
+    if (e.key !== 'Tab' || !panelRef.current) return;
+    const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (el) => el.tabIndex >= 0 && !el.hasAttribute('disabled') && el.getClientRects().length > 0,
     );
     if (focusable.length === 0) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (
       e.shiftKey &&
-      (document.activeElement === first || document.activeElement === asideRef.current)
+      (document.activeElement === first || document.activeElement === panelRef.current)
     ) {
       e.preventDefault();
       last.focus();
@@ -68,8 +68,8 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
   // Focus the panel itself, not the close button: landing on Close announces
   // "close" as the first thing in a panel the user just chose to open.
   useEffect(() => {
-    if (open) asideRef.current?.focus();
-    if (open) asideRef.current?.querySelector('.prefs')?.scrollTo(0, 0);
+    if (open) panelRef.current?.focus();
+    if (open) panelRef.current?.querySelector('.prefs')?.scrollTo(0, 0);
   }, [open, title]);
 
   return (
@@ -84,8 +84,8 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
               exit={{ opacity: 0 }}
               onClick={onClose}
             />
-            <motion.aside
-              ref={asideRef}
+            <motion.div
+              ref={panelRef}
               role="dialog"
               aria-modal="true"
               aria-label={title}
@@ -115,7 +115,7 @@ export function SettingsDrawer({ open, title, onClose, children }: SettingsDrawe
                 </button>
               </div>
               <div className="prefs">{children}</div>
-            </motion.aside>
+            </motion.div>
           </>
         )}
       </AnimatePresence>
