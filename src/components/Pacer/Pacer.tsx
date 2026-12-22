@@ -103,7 +103,7 @@ export function Pacer({ picker, pattern, session, roomLightRef, showTitle = true
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open], [role=dialog]')) return;
-      if (e.code !== 'Space') return;
+      if (e.code !== 'Space' || !showTitle) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, input, select, textarea, [role="button"], [role="dialog"]'))
         return;
@@ -112,7 +112,7 @@ export function Pacer({ picker, pattern, session, roomLightRef, showTitle = true
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggle]);
+  }, [toggle, showTitle]);
 
   const idle = status === 'idle';
   const leading = status === 'leading';
@@ -150,8 +150,9 @@ export function Pacer({ picker, pattern, session, roomLightRef, showTitle = true
       <button
         type="button"
         onClick={session.toggle}
-        disabled={closing}
-        aria-label={orbLabel}
+        disabled={closing || (idle && !showTitle)}
+        aria-label={idle && !showTitle ? undefined : orbLabel}
+        aria-hidden={idle && !showTitle}
         data-status={status}
         className={`relative h-[min(17rem,32svh)] w-[min(17rem,32svh)] rounded-full land:aspect-square land:h-auto land:w-[min(17rem,calc(100svh_-_6rem),calc(100%_-_3rem))] land:place-self-center land:[grid-area:1/2/-1/3] ${focusRingOffset8}`}
       >

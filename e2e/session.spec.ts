@@ -25,8 +25,9 @@ test('idle, skip, pause, resume, finish and repeat', async ({ page }) => {
   await button(page, 'Pause breathing session').click();
   await page.clock.fastForward(30000);
   await button(page, 'Resume breathing session').click();
+  await page.clock.fastForward(5500);
   await page.keyboard.press('Escape');
-  await page.clock.fastForward(3000);
+  await page.clock.fastForward(4000);
   await expect(button(page, 'Repeat')).toBeVisible();
   await button(page, 'Repeat').click();
   await expect(button(page, 'Skip')).toBeVisible();
@@ -111,9 +112,9 @@ test('timer crosses multiple phases and closes once while muted', async ({ page 
   await begin(page).click();
   await page.clock.fastForward(181005);
   await expect(button(page, 'Session ending')).toBeVisible();
-  await page.clock.fastForward(3000);
-  await expect(page.getByText('3 min · 180 cycles', { exact: true })).toBeVisible();
-  await expect(page.getByText('Quick', { exact: true })).toBeVisible();
+  await page.clock.fastForward(4000);
+  await expect(page.getByRole('heading', { name: '3 min' })).toBeVisible();
+  await expect(page.getByText('Quick · 180 cycles', { exact: true })).toBeVisible();
   await expect(page).not.toHaveTitle('Unexpected audio');
 });
 test('visibility pause and return', async ({ page }) => {
@@ -133,7 +134,7 @@ test('visibility pause and return', async ({ page }) => {
   await visibility('hidden');
   await page.clock.fastForward(121000);
   await visibility('visible');
-  await expect(button(page, 'Repeat')).toBeVisible();
+  await expect(begin(page)).toBeFocused();
 });
 test('reduced motion disables idle animation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -185,9 +186,9 @@ test('Box crosses the target during an inhale and ends after exhaling', async ({
   await page.clock.fastForward(181000);
   await expect(page.getByText('Finishing', { exact: true }).last()).toBeVisible();
   await page.clock.fastForward(7500);
-  await page.clock.fastForward(3000);
-  await expect(page.getByText('Box Breathing', { exact: true })).toBeVisible();
-  await expect(page.getByText('3 min 8 sec · 11 cycles', { exact: true })).toBeVisible();
+  await page.clock.fastForward(4000);
+  await expect(page.getByText('Box Breathing · 11 cycles', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '3 min 8 sec' })).toBeVisible();
 });
 
 test('Tidal Opal renders and suspends sound on pause and mute', async ({ page }) => {
@@ -360,7 +361,7 @@ test.describe('Lantern touch controls', () => {
     await button(page, 'Resume').tap();
     await expect(dock).toHaveCSS('opacity', '1');
     await button(page, 'End session').tap();
-    await page.clock.fastForward(3000);
+    await page.clock.fastForward(4000);
     await button(page, 'Done').tap();
     await expect(begin(page)).toBeVisible();
   });
@@ -392,4 +393,51 @@ test('Tidal Cove confirms duration changes and discards cancelled drafts', async
   await panel.getByRole('button', { name: /Open-ended/ }).click();
   await button(page, 'Set duration').click();
   await expect(button(page, 'Open-ended')).toBeVisible();
+});
+
+test('countdown cancellation and accidental starts return directly to Begin', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await begin(page).click();
+  await button(page, 'End session').click();
+  await expect(begin(page)).toBeFocused();
+  await begin(page).click();
+  await button(page, 'Skip').click();
+  await page.clock.fastForward(1500);
+  await button(page, 'Pause').click();
+  await page.clock.fastForward(9000);
+  await button(page, 'End session').click();
+  await page.clock.fastForward(600);
+  await expect(begin(page)).toBeFocused();
+  await expect(button(page, 'Done')).toHaveCount(0);
+});
+test('a short cycle earns Afterglow and the resting orb cannot restart it', async ({ page }) => {
+  await page.clock.install();
+  await seed(page, { leadInSeconds: 0 });
+  await page.goto('/?p=in0.5-out0.5&n=Quick');
+  await begin(page).click();
+  await page.clock.fastForward(1100);
+  await button(page, 'End session').click();
+  await button(page, 'Skip closing animation').click();
+  await expect(button(page, 'Done')).toBeFocused();
+  await expect(page.getByText(/Quick · [1-9] cycle/)).toBeVisible();
+  const orb = page.locator('button[data-status]');
+  await expect(orb).toBeDisabled();
+  await orb.click({ force: true });
+  await button(page, 'Done').evaluate((el) => el.blur());
+  await page.keyboard.press('Space');
+  await expect(button(page, 'Pause')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(begin(page)).toBeFocused();
+});
+test('reduced motion skips the long closing animation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.goto('/?pattern=sigh');
+  await begin(page).click();
+  await page.clock.fastForward(5500);
+  await button(page, 'End session').click();
+  await expect(button(page, 'Done')).toBeVisible({ timeout: 1200 });
+  await button(page, 'Done').click();
+  await expect(begin(page)).toBeFocused();
 });

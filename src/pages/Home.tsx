@@ -55,7 +55,7 @@ export default function Home() {
     else setDrawer(null);
   };
   const drawerOpen = drawer !== null;
-  const controls = useIdleControls(pattern, choose, idle && !drawerOpen, (edit) =>
+  const controls = useIdleControls(pattern, choose, idle && !summary && !drawerOpen, (edit) =>
     setDrawer({ kind: 'builder', pattern: edit }),
   );
   useEffect(() => {
@@ -63,6 +63,15 @@ export default function Home() {
   }, [idle, drawerOpen, summary, controls.sheet]);
   useEffect(() => () => setSessionActive(false), []);
   const ready = idle && !summary;
+  const beginRef = useRef<HTMLButtonElement>(null);
+  const wasReady = useRef(ready);
+  useEffect(() => {
+    if (ready && !wasReady.current) beginRef.current?.focus({ preventScroll: true });
+    wasReady.current = ready;
+  }, [ready]);
+  useEffect(() => {
+    if (status === 'closing' && reducedMotion) stop();
+  }, [status, reducedMotion, stop]);
   const lastStatus = useRef(status);
   useEffect(() => {
     if (lastStatus.current === 'idle' && !idle)
@@ -86,9 +95,10 @@ export default function Home() {
       if (document.querySelector('dialog[open]')) return;
       if (e.key !== 'Escape') return;
       if (drawerOpen) dismissDrawer();
-      else if (status === 'closing')
-        stop(); // second press skips the close
-      else if (!idle) endSession();
+      else if (status === 'closing') {
+        stop();
+        setSummary(null);
+      } else if (!idle) endSession();
       else setSummary(null);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -100,6 +110,7 @@ export default function Home() {
       <main
         className={
           'scene Haven ' +
+          (session.briefClose ? 'brief ' : '') +
           status +
           ' ' +
           (ready ? 'ready' : idle ? 'summary' : 'active') +
@@ -107,6 +118,9 @@ export default function Home() {
         }
       >
         <div className="light" aria-hidden="true" />
+        {status === 'closing' && (
+          <button className="skipFinish" aria-label="Skip closing animation" onClick={stop} />
+        )}
         {ready && <div className="mark">Lamptide</div>}
         <h1 className="sr-only">Lamptide — a quiet light to breathe by</h1>
         <Background roomLightRef={roomLightRef} />
@@ -150,7 +164,7 @@ export default function Home() {
                 />
               ) : idle ? (
                 <div className="beginrow">
-                  <button type="button" onClick={start} className="begin">
+                  <button type="button" ref={beginRef} onClick={start} className="begin">
                     Begin
                   </button>
                 </div>

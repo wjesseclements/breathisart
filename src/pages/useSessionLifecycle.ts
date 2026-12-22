@@ -1,3 +1,4 @@
+import { shouldSummarize } from '../engine/breathEngine';
 import { useState, useEffect, useRef } from 'react';
 import type { BreathPattern } from '../engine/patterns';
 import { useBreathSession } from '../components/Pacer/useBreathSession';
@@ -24,7 +25,7 @@ export function useSessionLifecycle(pattern: BreathPattern) {
       onFrame((snap) => {
         const last = previous.current;
         previous.current = snap.status;
-        if (snap.status === 'idle' && last !== 'idle') {
+        if (snap.status === 'idle' && last === 'closing' && shouldSummarize(snap)) {
           setSummary({ pattern, time: formatSummary(snap.elapsed), cycles: snap.cycles });
         }
       }),

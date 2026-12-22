@@ -18,7 +18,7 @@ it.each([30, 60, 120])('closes short phases at %i FPS with an offset', (fps) => 
     cycles: 180,
     timedOut: true,
   });
-  expect(engine.tick(183000)).toMatchObject({ status: 'idle', elapsed: 180, cycles: 180 });
+  expect(engine.tick(184000)).toMatchObject({ status: 'idle', elapsed: 180, cycles: 180 });
 });
 it.each([
   ['box', 188, 11],

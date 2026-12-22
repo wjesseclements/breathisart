@@ -2,12 +2,13 @@ import { ensureAudio } from '../../engine/audio';
 import { useSettings } from '../../store/useSettings';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EngineSnapshot, EngineStatus } from '../../engine/breathEngine';
-import { createBreathEngine } from '../../engine/breathEngine';
+import { createBreathEngine, shouldSummarize } from '../../engine/breathEngine';
 import type { BreathPattern, Phase } from '../../engine/patterns';
 
 export type FrameListener = (snap: EngineSnapshot) => void;
 
 interface DiscreteState {
+  briefClose: boolean;
   status: EngineStatus;
   phaseIndex: number;
   phase: Phase;
@@ -26,7 +27,7 @@ export interface BreathSession extends DiscreteState {
   toggle: () => void;
   /** Cut the settling beat short and begin the first inhale. */
   skipLeadIn: () => void;
-  /** Ease out over ~2s and then return to idle, rather than cutting. */
+  /** Ease out to rest and then return to idle, rather than cutting. */
   close: () => void;
   stop: () => void;
   /** Per-frame snapshots for imperative style updates; returns unsubscribe. */
@@ -34,6 +35,7 @@ export interface BreathSession extends DiscreteState {
 }
 
 const toDiscrete = (snap: EngineSnapshot): DiscreteState => ({
+  briefClose: snap.status === 'closing' && !shouldSummarize(snap),
   status: snap.status,
   phaseIndex: snap.phaseIndex,
   phase: snap.phase,

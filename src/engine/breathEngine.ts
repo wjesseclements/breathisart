@@ -10,7 +10,17 @@ import { validatePhases } from './patterns';
 export type EngineStatus = 'idle' | 'leading' | 'running' | 'paused' | 'closing';
 
 /** How long the closing sequence runs before the engine returns to idle. */
-export const CLOSE_SECONDS = 2.2;
+export const CLOSE_SECONDS = 3.5;
+const BRIEF_CLOSE_SECONDS = 0.42;
+
+/** Count only active time. Even a short completed breath merits a summary. */
+export function shouldSummarize({
+  elapsed,
+  cycles,
+  timedOut,
+}: Pick<EngineSnapshot, 'elapsed' | 'cycles' | 'timedOut'>) {
+  return elapsed >= 5 || cycles > 0 || !!timedOut;
+}
 
 export interface EngineSnapshot {
   status: EngineStatus;
@@ -112,6 +122,11 @@ export function createBreathEngine(
   let cycles = 0;
   let lastNowMs = 0;
 
+  function closeDuration() {
+    return shouldSummarize({ elapsed, cycles, timedOut: elapsed >= deadline })
+      ? CLOSE_SECONDS
+      : BRIEF_CLOSE_SECONDS;
+  }
   function snapshot(): EngineSnapshot {
     return {
       status,
@@ -122,7 +137,7 @@ export function createBreathEngine(
       cycles,
       leadRemaining: status === 'leading' ? Math.max(0, leadInSeconds - leadElapsed) : 0,
       timedOut: elapsed >= deadline,
-      closeProgress: status === 'closing' ? Math.min(1, closeElapsed / CLOSE_SECONDS) : 0,
+      closeProgress: status === 'closing' ? Math.min(1, closeElapsed / closeDuration()) : 0,
     };
   }
 
@@ -131,7 +146,7 @@ export function createBreathEngine(
       // Time passes so the visuals can ease, but nothing about the breath
       // advances: elapsed and cycles are the session's final totals.
       closeElapsed += deltaSeconds;
-      if (closeElapsed >= CLOSE_SECONDS) {
+      if (closeElapsed >= closeDuration()) {
         status = 'idle';
         phaseIndex = 0;
         phaseElapsed = 0;
@@ -191,6 +206,11 @@ export function createBreathEngine(
     close(nowMs) {
       if (status === 'running' || status === 'leading') {
         advance(Math.max(0, nowMs - lastNowMs) / 1000);
+      }
+      if (status === 'leading' || (status === 'paused' && pausedFrom === 'leading')) {
+        status = 'idle';
+        leadElapsed = 0;
+        return snapshot();
       }
       if (status !== 'idle') {
         status = 'closing';

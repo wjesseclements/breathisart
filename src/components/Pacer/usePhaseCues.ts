@@ -1,3 +1,4 @@
+import { shouldSummarize } from '../../engine/breathEngine';
 import { useEffect } from 'react';
 import { playPhase, stopAudio } from '../../engine/audio';
 import type { Phase } from '../../engine/patterns';
@@ -23,7 +24,7 @@ export function usePhaseCues(
       const { status, cycles, phaseIndex, phase, t } = snap;
       if (status !== 'running') {
         if (active || (status === 'leading' && !leading)) {
-          stopAudio(status === 'closing' && snap.timedOut ? 0.55 : 0.045);
+          stopAudio(status === 'closing' && shouldSummarize(snap) ? 0.3 : 0.045);
         }
         leading = status === 'leading';
         active = false;

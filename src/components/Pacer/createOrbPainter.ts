@@ -1,5 +1,5 @@
 import { type RefObject } from 'react';
-import type { EngineSnapshot } from '../../engine/breathEngine';
+import { CLOSE_SECONDS, shouldSummarize, type EngineSnapshot } from '../../engine/breathEngine';
 import type { Phase } from '../../engine/patterns';
 import { easeBreath, breathLevel, phaseLevelRanges, phaseProgressMaps } from './pacerMath';
 import { createTide } from './tide';
@@ -30,7 +30,16 @@ export function createOrbPainter(
       closing = snap?.closeProgress ?? 0;
     const reset = !snap || snap.status === 'idle';
     if (reset || elapsed < last) water = createTide(ranges[0].start);
-    const rest = easeBreath(closing);
+    // Let the water coast after breathing stops, then hold still before the recap.
+    const rest = easeBreath(Math.min(1, closing / 0.8));
+    if (!reduced && snap && closing > prevClose && shouldSummarize(snap)) {
+      water.advance(
+        (closing - prevClose) * CLOSE_SECONDS,
+        ranges[0].start,
+        0,
+        (elapsed + closing * CLOSE_SECONDS) / period,
+      );
+    }
     const fill = breathLevel(ranges, index, t) * (1 - rest) + rest * ranges[0].start;
     const delta = elapsed - last;
     if (!reduced && delta > 0) {

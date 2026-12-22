@@ -286,11 +286,34 @@ describe('closing sequence', () => {
     expect(during.cycles).toBe(before.cycles);
   });
 
-  it('can be entered from the lead-in as well as mid-breath', () => {
+  it('returns straight to idle during the lead-in', () => {
     const e = createBreathEngine(box, { leadInSeconds: 3 });
     e.start(0);
     e.tick(1000);
-    expect(e.close(1000).status).toBe('closing');
+    expect(e.close(1000).status).toBe('idle');
+    e.start(2000);
+    e.pause(2300);
+    expect(e.close(9000).status).toBe('idle');
+  });
+  it('keeps the close brief below five active seconds, excluding pauses', () => {
+    const e = createBreathEngine(box, { leadInSeconds: 0 });
+    e.start(0);
+    e.pause(4999);
+    e.close(10000);
+    expect(e.tick(10200).status).toBe('closing');
+    expect(e.tick(10500).status).toBe('idle');
+  });
+  it('honors a complete cycle shorter than five seconds', () => {
+    const e = createBreathEngine({
+      ...box,
+      phases: [
+        { kind: 'inhale', seconds: 1 },
+        { kind: 'exhale', seconds: 1 },
+      ],
+    });
+    e.start(0);
+    expect(e.close(2000).cycles).toBe(1);
+    expect(e.tick(3000).status).toBe('closing');
   });
 
   it('is a no-op from idle', () => {
